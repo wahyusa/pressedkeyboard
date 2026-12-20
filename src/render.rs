@@ -3,6 +3,7 @@
 // The overlay window is layered with per-pixel alpha. Each frame is drawn
 // into a 32-bit DIB section through an ID2D1DCRenderTarget, then presented
 // with UpdateLayeredWindow. All drawing coordinates are logical pixels
+// (720x140); a scale transform maps them to
 // physical pixels for the current DPI.
 
 use crate::input::DisplayKey;

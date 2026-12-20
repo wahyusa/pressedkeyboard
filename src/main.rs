@@ -1,7 +1,8 @@
 #![windows_subsystem = "windows"]
 
-// pressedkeyboard, native Win32 version: no WebView2, no Node.
+// pressedkeyboard: a small Win32 keystroke overlay. One exe, no installer.
 //
+// - input.rs: WH_KEYBOARD_LL hook listener.
 // - render.rs: Direct2D + DirectWrite drawing into a layered window.
 // - This file: overlay window, animation state, tray icon and menu.
 //
@@ -22,11 +23,12 @@ use std::time::{Duration, Instant};
 use windows::{
     core::{w, PCWSTR},
     Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
+        Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, TRUE, WPARAM},
         Graphics::Gdi::{
-            GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+            CreateBitmap, DeleteObject, GetMonitorInfoW, MonitorFromWindow, MONITORINFO,
+            MONITOR_DEFAULTTOPRIMARY,
         },
-        System::LibraryLoader::GetModuleHandleW,
+        System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
         UI::{
             HiDpi::{
                 GetDpiForWindow, SetProcessDpiAwarenessContext,
@@ -37,12 +39,12 @@ use windows::{
                 NOTIFYICONDATAW,
             },
             WindowsAndMessaging::{
-                AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+                AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
                 DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer, LoadIconW,
                 PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
                 SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, TrackPopupMenu,
                 TranslateMessage, HWND_TOPMOST, IDI_APPLICATION, MF_CHECKED, MF_SEPARATOR,
-                MF_STRING, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOW, TPM_BOTTOMALIGN,
+                MF_STRING, MSG, HICON, ICONINFO, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOW, TPM_BOTTOMALIGN,
                 TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP,
                 WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDBLCLK,
                 WM_NULL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
@@ -111,13 +113,28 @@ thread_local! {
 
 fn main() {
     unsafe {
+        // Single-instance guard: a named mutex that only the first copy can
+        // create. A second launch sees ERROR_ALREADY_EXISTS and exits at
+        // once, so two overlays/tray icons can never run at the same time.
+        // The handle is kept alive until main returns (process lifetime).
+        let _instance_mutex = match CreateMutexW(None, false, w!("Local\\pressedkeyboard")) {
+            Ok(handle) => {
+                if GetLastError() == ERROR_ALREADY_EXISTS {
+                    return;
+                }
+                handle
+            }
+            Err(_) => return,
+        };
+
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
         let instance = GetModuleHandleW(None).expect("GetModuleHandleW failed");
-        let class_name: PCWSTR = w!("pressedkeyboardNativeWindow");
+        let class_name: PCWSTR = w!("pressedkeyboardWindow");
         let window_class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance.into(),
+            hIcon: app_icon(),
             lpszClassName: class_name,
             ..Default::default()
         };
@@ -640,6 +657,132 @@ fn position_window(window: HWND) {
     }
 }
 
+
+/// The app icon, drawn in code at startup (no .ico file, no build step):
+/// a light keycap with a "P" on a dark rounded square, 32x32. Created once
+/// and cached; falls back to the default Windows app icon on any failure.
+fn app_icon() -> HICON {
+    use std::sync::OnceLock;
+    static ICON: OnceLock<isize> = OnceLock::new();
+    let handle = *ICON.get_or_init(|| unsafe {
+        create_keycap_icon()
+            .map(|icon| icon.0 as isize)
+            .unwrap_or_else(|| {
+                LoadIconW(None, IDI_APPLICATION)
+                    .map(|icon| icon.0 as isize)
+                    .unwrap_or(0)
+            })
+    });
+    HICON(handle as *mut core::ffi::c_void)
+}
+
+unsafe fn create_keycap_icon() -> Option<HICON> {
+    const SIZE: i32 = 32;
+    // Pixels in BGRA order, top row first.
+    let mut pixels = vec![0u8; (SIZE * SIZE * 4) as usize];
+    let mut set_pixel = |x: i32, y: i32, b: u8, g: u8, r: u8| {
+        let offset = ((y * SIZE + x) * 4) as usize;
+        pixels[offset] = b;
+        pixels[offset + 1] = g;
+        pixels[offset + 2] = r;
+        pixels[offset + 3] = 255;
+    };
+    // True when (x, y) is inside a rounded rectangle.
+    let in_rounded = |x: i32, y: i32, left: i32, top: i32, right: i32, bottom: i32, radius: i32| {
+        if x < left || x >= right || y < top || y >= bottom {
+            return false;
+        }
+        let corner_x = if x < left + radius {
+            left + radius
+        } else if x >= right - radius {
+            right - radius - 1
+        } else {
+            x
+        };
+        let corner_y = if y < top + radius {
+            top + radius
+        } else if y >= bottom - radius {
+            bottom - radius - 1
+        } else {
+            y
+        };
+        let dx = x - corner_x;
+        let dy = y - corner_y;
+        dx * dx + dy * dy <= radius * radius
+    };
+
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            if in_rounded(x, y, 1, 1, 31, 31, 7) {
+                set_pixel(x, y, 33, 30, 28); // dark background
+            }
+            if in_rounded(x, y, 6, 5, 26, 25, 4) {
+                set_pixel(x, y, 247, 244, 242); // light keycap face
+            }
+            if in_rounded(x, y, 6, 23, 26, 28, 3) {
+                set_pixel(x, y, 173, 163, 154); // keycap bottom lip
+            }
+        }
+    }
+    // Letter "P", 5x7 bitmap scaled by 2, centered on the keycap.
+    let letter_p = [
+        0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000,
+    ];
+    for (row, bits) in letter_p.iter().enumerate() {
+        for col in 0..5 {
+            if bits & (1 << (4 - col)) != 0 {
+                for dy in 0..2 {
+                    for dx in 0..2 {
+                        set_pixel(11 + col * 2 + dx, 8 + row as i32 * 2 + dy, 33, 30, 28);
+                    }
+                }
+            }
+        }
+    }
+
+    // 1bpp mask: bit set = transparent. Rows are padded to 16-bit words,
+    // so 32 pixels = 4 bytes per row.
+    let mut mask = vec![0u8; (SIZE * 4) as usize];
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let alpha = pixels[((y * SIZE + x) * 4 + 3) as usize];
+            if alpha == 0 {
+                mask[(y * 4 + x / 8) as usize] |= 1 << (7 - x % 8);
+            }
+        }
+    }
+
+    let color_bitmap = CreateBitmap(
+        SIZE,
+        SIZE,
+        1,
+        32,
+        Some(pixels.as_ptr() as *const core::ffi::c_void),
+    );
+    let mask_bitmap = CreateBitmap(
+        SIZE,
+        SIZE,
+        1,
+        1,
+        Some(mask.as_ptr() as *const core::ffi::c_void),
+    );
+    if color_bitmap.is_invalid() || mask_bitmap.is_invalid() {
+        return None;
+    }
+    let info = ICONINFO {
+        fIcon: TRUE,
+        xHotspot: 0,
+        yHotspot: 0,
+        hbmMask: mask_bitmap,
+        hbmColor: color_bitmap,
+    };
+    let icon = CreateIconIndirect(&info).ok();
+    // The icon copies the bitmaps; ours can be deleted right away.
+    let _ = DeleteObject(color_bitmap.into());
+    let _ = DeleteObject(mask_bitmap.into());
+    icon
+}
+
 fn tray_icon_data(window: HWND) -> NOTIFYICONDATAW {
     let mut data = NOTIFYICONDATAW {
         cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
@@ -649,9 +792,7 @@ fn tray_icon_data(window: HWND) -> NOTIFYICONDATAW {
         uCallbackMessage: WM_APP_TRAY,
         ..Default::default()
     };
-    unsafe {
-        data.hIcon = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
-    }
+    data.hIcon = app_icon();
     let tip: Vec<u16> = "pressedkeyboard \u{2014} Keystroke Overlay"
         .encode_utf16()
         .collect();

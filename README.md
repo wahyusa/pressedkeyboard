@@ -1,23 +1,8 @@
 # pressedkeyboard
 
 A small Windows keystroke overlay: pressed keys and shortcuts appear as
-keycaps at the bottom of the screen. One exe, no installer, no WebView2.
-Windows 10/11, 64-bit.
-
-Native Win32 + Direct2D/DirectWrite, written in Rust. No Electron, no
-Node, no runtime dependencies.
-
-## Features
-
-- Shortcuts Only mode (default): shows `Ctrl+C`, `Alt+Tab`, `Win+R` and
-  special keys, not plain typing.
-- All Keys mode: shows everything, with letter case (`a` vs `A`).
-- Proper labels for CapsLock, media/volume, numpad, navigation and IME keys.
-- Dual-legend keycaps: Shift+1 shows `[! over 1]`, resolved from your
-  keyboard layout.
-- Repeat badge, status toast, bottom left/center/right anchors.
-- Click-through, always on top, never steals focus.
-- Tray icon and menu; toggle pause with `Ctrl+Shift+O`.
+keycaps at the bottom of the screen. One exe, no installer. Windows 10/11,
+64-bit.
 
 ## Keyboard support
 
@@ -25,8 +10,51 @@ Node, no runtime dependencies.
 
 Full detailed version: [`docs/keyboard-support.html`](docs/keyboard-support.html)
 
-## Build
+## Features
+
+- Shortcuts Only mode (default): shows `Ctrl+C`, `Alt+Tab`, `Win+R`,
+  `Shift+!` and special keys, not plain typing.
+- All Keys mode: shows everything, with letter case (`a` vs `A`).
+- Dual-legend keycaps: Shift+1 shows `[! over 1]`, resolved from your
+  keyboard layout.
+- Proper labels for CapsLock, media/volume, numpad, navigation and IME keys.
+- Repeat badge (`×N`), status toast, bottom left/center/right anchors.
+- Click-through, always on top, never steals focus. Records fine in
+  entire-screen capture.
+
+## Download and run
+
+Get the zip from the
+[latest release](https://github.com/wahyusa/pressedkeyboard/releases),
+unzip, and run `pressedkeyboard.exe`. The exe is not code-signed yet, so
+SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
+`SHA256SUMS.txt` on each release.
+
+## Usage
+
+- Tray icon: switch mode, switch anchor, pause/resume, quit.
+- `Ctrl+Shift+O`: pause/resume. Double-clicking the tray icon does the same.
+- Only one copy runs at a time; launching it again does nothing.
+
+## Build from source
+
+Needs Rust stable on Windows:
 
 ```powershell
-cargo build --release
+cargo build --release --locked
 ```
+
+The exe lands at `target\release\pressedkeyboard.exe`.
+
+## Limitations
+
+- The Fn key itself cannot be shown: laptop firmware handles it before
+  Windows sees anything. Fn combos that emit standard keys (Fn+F1 → `Mute`)
+  show as those keys; combos handled entirely by the vendor driver emit no
+  key, so nothing appears. See the support map for the ThinkPad probe
+  details (`tools/probe-lenovo-fn-events.ps1`).
+- `Ctrl+Alt+Del` and `Win+L` cannot be captured; Windows handles them.
+
+## License
+
+No license yet. All rights reserved until one is added.

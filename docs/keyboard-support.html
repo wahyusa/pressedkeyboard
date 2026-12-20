@@ -17,13 +17,14 @@ code{background:#f2f4f7;padding:1px 5px;border-radius:4px}
 </style></head><body>
 <h1>pressedkeyboard — keyboard support map</h1>
 <p>What the overlay records, based on the capture code in
-<code>src/input.rs</code>. Capture is an observe-only <code>WH_KEYBOARD_LL</code> low-level hook: keys are never swallowed.
+<code>src/input.rs</code>. Capture is an observe-only
+<code>WH_KEYBOARD_LL</code> low-level hook: keys are never swallowed.
 Diagram is a generic full-size keyboard; laptop keyboards omit some keys
 (see ThinkPad notes).</p>
 <p class="legend">
 <span style="background:#e3f4e5">supported, proper label</span>
 <span style="background:#dbeafe">modifier</span>
-<span style="background:#ede9fe">dual-legend with Shift </span>
+<span style="background:#ede9fe">dual-legend with Shift</span>
 <span style="background:#ccfbf1">toggle / media, shows standalone</span>
 <span style="background:#fef3c7">generic fallback label</span>
 <span style="background:#fee2e2">not capturable</span>
@@ -382,7 +383,7 @@ Diagram is a generic full-size keyboard; laptop keyboards omit some keys
 punctuation keys show the produced symbol over the base key, like a real keycap
 face — <code>Shift + [! over 1]</code>. The symbol is resolved from the active
 keyboard layout, so it follows your layout, not US assumptions. Letters show case:
-<code>a</code> vs <code>A</code> follows Shift XOR CapsLock ; with
+<code>a</code> vs <code>A</code> follows Shift XOR CapsLock; with
 Ctrl/Alt/Win held, letters stay uppercase (<code>Ctrl+A</code>).</p>
 
 <h2>Modes: what shows when</h2>
@@ -392,6 +393,8 @@ Ctrl/Alt/Win held, letters stay uppercase (<code>Ctrl+A</code>).</p>
 <tr><td>Plain letters/digits/punctuation typing</td><td>hidden (typing not leaked)</td><td>shown, with letter case</td></tr>
 <tr><td>Esc, Enter, Tab, Backspace</td><td>shown</td><td>shown</td></tr>
 <tr><td>Navigation (arrows, Home/End, PgUp/PgDn, Ins, Del), F1–F24, PrtSc</td><td>shown</td><td>shown</td></tr>
+<tr><td>CapsLock, NumLock, ScrLk, Pause, Menu</td><td>shown</td><td>shown</td></tr>
+<tr><td>Media / volume / browser / launch keys</td><td>shown</td><td>shown</td></tr>
 <tr><td>Numpad keys (Num0–Num9, Num+, NumEnter…)</td><td>hidden unless combined with Ctrl/Alt/Win</td><td>shown</td></tr>
 <tr><td>AltGr typing (Ctrl+Alt producing a printable symbol)</td><td>filtered out</td><td>shown</td></tr>
 <tr><td>Standalone Shift</td><td>hidden</td><td>shown</td></tr>
@@ -401,6 +404,7 @@ pause/resume hotkey and shows a status toast instead of a chord.</p>
 
 <h2>System combinations</h2>
 <table><tr><th>Combination</th><th>Recorded?</th><th>Why</th></tr>
+<tr><td>Alt+Tab, Win+R, Win+arrows, etc.</td><td>yes</td><td>The low-level hook sees shell-handled combos that Raw Input never receives. Verified by the maintainer.</td></tr>
 <tr><td>Ctrl+Alt+Del</td><td>no</td><td>Secure attention sequence, handled by Windows on the secure desktop; no user-mode hook receives it.</td></tr>
 <tr><td>Win+L</td><td>no (lock screen)</td><td>Windows locks immediately; the overlay is not visible on the lock screen.</td></tr>
 <tr><td>Fn (alone or as a modifier)</td><td>no</td><td>Fn is handled by keyboard firmware/embedded controller and produces no virtual key for Windows. Fn combos that emit standard or media keys (volume, F-row) are recorded as those resulting keys; combos handled entirely by the Lenovo driver (for example some brightness/display actions) may emit no key at all. Probed 2026-12-19 on a ThinkPad L14 Gen 2 (tools/probe-lenovo-fn-events.ps1): ACPI\LEN0130 "Lenovo Fn and function keys" and the TPHKLOAD service exist, but root\WMI exposes no Lenovo hotkey extrinsic event class, so there is no public WMI/ACPI event to subscribe to for Fn.</td></tr>
@@ -408,7 +412,7 @@ pause/resume hotkey and shows a status toast instead of a chord.</p>
 </table>
 
 <h2>Labels and fallbacks</h2>
-<p>Every key on the diagram has a proper label , including
+<p>Every key on the diagram has a proper label, including
 CapsLock, NumLock, ScrLk, Pause, Menu, numpad, media, volume, browser and launch
 keys, plus IME keys (Kana, Kanji, Convert, NonConvert, Accept, Junja, Final,
 ModeChg). Anything still unmapped shows a generic <code>Kxx</code> hex fallback
@@ -429,13 +433,6 @@ results.</li>
 and are recorded with their labels.</li>
 </ul>
 
-<tr><td>WH_KEYBOARD_LL capture (Alt+Tab, Win+R)</td><td>yes, verified</td><td>yes, compiled; runtime retest pending</td></tr>
-<tr><td>Dual-legend Shift symbols</td><td>yes</td><td>no — shows Shift+1</td></tr>
-<tr><td>Lowercase/uppercase letters</td><td>yes</td><td>no — always uppercase</td></tr>
-<tr><td>CapsLock/NumLock/media labels</td><td>proper labels</td><td>generic Kxx fallback (e.g. CapsLock = K14)</td></tr>
-<tr><td>Toggle/media keys standalone in Shortcuts Only</td><td>yes</td><td>no</td></tr>
-<tr><td>Tray menu, modes, anchors, repeat badge, toast</td><td>yes</td><td>yes</td></tr>
-</table>
 <p>Unverified: media/browser/IME key labels are implemented from the virtual-key
 table but have not all been pressed on real hardware yet; Ctrl+Alt+Del / Win+L
 behavior is standard Windows behavior, not project-tested.</p>

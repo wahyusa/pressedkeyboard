@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+
+      - name: Build pressedkeyboard
+        run: cargo build --release --locked
+
+      - name: Package release zip and checksums
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zip = "pressedkeyboard-$tag-windows-x64.zip"
+          Compress-Archive -Path target/release/pressedkeyboard.exe -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release create $tag `
+            "pressedkeyboard-$tag-windows-x64.zip" `
+            SHA256SUMS.txt `
+            --title "pressedkeyboard $tag" `
+            --notes-file .github/release-notes.md

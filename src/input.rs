@@ -1,3 +1,4 @@
+// Keyboard listener. Capture uses a WH_KEYBOARD_LL
 // low-level hook instead of Raw Input: shell-handled combinations such as
 // Alt+Tab and Win+R are never delivered to a RIDEV_INPUTSINK listener, but
 // the hook sees them. The chord logic is unchanged: Shortcuts Only default
