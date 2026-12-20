@@ -983,7 +983,7 @@ fn show_tray_menu(window: HWND) {
             w!("Reset toggle shortcut (Win+Shift+K)"),
         );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-        let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit pressedkeyboard"));
+        let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit"));
 
         let mut cursor = POINT::default();
         let _ = GetCursorPos(&mut cursor);

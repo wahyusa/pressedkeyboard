@@ -1,19 +1,19 @@
-# pressedkeyboard v0.2.2
+# pressedkeyboard v0.2.3
 
 A small Windows keystroke overlay: pressed keys and shortcuts appear as
 keycaps at the bottom of the screen. One exe, no installer, no WebView2.
 
 ## What's new
 
-- **Direct exe download**: releases now attach
-  `pressedkeyboard-v0.2.2-windows-x64.exe` alongside the zip, so you can
-  download and run without unzipping. `SHA256SUMS.txt` covers both files.
-- No app changes since v0.2.1 (stuck-key fix after Win+L / Ctrl+Alt+Del,
-  persistent registry settings, `Win+Shift+K` toggle).
+- **Plain terminology**: tray menu and docs now use standard terms only.
+  "Pause / Resume HUD" is "Pause / Resume overlay", "Anchor" is
+  "Position", "Quit pressedkeyboard" is "Quit", and key combinations are
+  called key combinations everywhere in code and docs.
+- No behavior changes since v0.2.2.
 
 ## Install
 
-1. Download `pressedkeyboard-v0.2.2-windows-x64.exe` below and run it.
+1. Download `pressedkeyboard-v0.2.3-windows-x64.exe` below and run it.
    A zip of the same exe is attached too, for networks that block exe
    downloads.
 2. Windows SmartScreen will warn because the exe is not code-signed yet:
