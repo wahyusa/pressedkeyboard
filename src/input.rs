@@ -273,6 +273,31 @@ fn is_standalone_special_key(vk: u16) -> bool {
             | VK_UP
             | VK_DOWN
             | VK_SNAPSHOT
+            // Toggle/status keys and dedicated media/browser keys: users
+            // expect these to show even without a command modifier.
+            | VK_CAPITAL
+            | VK_NUMLOCK
+            | VK_SCROLL
+            | VK_PAUSE
+            | VK_APPS
+            | VK_VOLUME_MUTE
+            | VK_VOLUME_DOWN
+            | VK_VOLUME_UP
+            | VK_MEDIA_NEXT_TRACK
+            | VK_MEDIA_PREV_TRACK
+            | VK_MEDIA_STOP
+            | VK_MEDIA_PLAY_PAUSE
+            | VK_BROWSER_BACK
+            | VK_BROWSER_FORWARD
+            | VK_BROWSER_REFRESH
+            | VK_BROWSER_STOP
+            | VK_BROWSER_SEARCH
+            | VK_BROWSER_FAVORITES
+            | VK_BROWSER_HOME
+            | VK_LAUNCH_MAIL
+            | VK_LAUNCH_MEDIA_SELECT
+            | VK_LAUNCH_APP1
+            | VK_LAUNCH_APP2
     )
 }
 
@@ -355,7 +380,20 @@ unsafe fn build_display_keys(held: &BTreeSet<u16>) -> Vec<DisplayKey> {
         if is_modifier(vk) {
             continue;
         }
-        let base_label = vk_to_label(vk);
+        let mut base_label = vk_to_label(vk);
+        // Letter case follows Shift XOR CapsLock, so All Keys mode shows
+        // "a" vs "A" as typed. With Ctrl/Alt/Win held it stays uppercase
+        // (Ctrl+A chord convention).
+        if (b'A' as u16..=b'Z' as u16).contains(&vk)
+            && !has_ctrl(held)
+            && !has_alt(held)
+            && !has_win(held)
+        {
+            let caps_lock_on = (GetKeyState(VK_CAPITAL.0 as i32) & 1) != 0;
+            if has_shift(held) == caps_lock_on {
+                base_label = base_label.to_lowercase();
+            }
+        }
         // Dual legend like a real keycap face: with Shift held, a digit or
         // punctuation key shows the produced symbol as the main legend and
         // the base key as the sub-legend (Shift + [! over 1]). Letters stay
@@ -445,6 +483,59 @@ fn vk_to_label(vk: u16) -> String {
         VK_UP => "↑".into(),
         VK_DOWN => "↓".into(),
         VK_SNAPSHOT => "PrtSc".into(),
+        VK_CAPITAL => "CapsLock".into(),
+        VK_NUMLOCK => "NumLock".into(),
+        VK_SCROLL => "ScrLk".into(),
+        VK_PAUSE => "Pause".into(),
+        VK_APPS => "Menu".into(),
+        VK_CLEAR => "Clear".into(),
+        VK_SELECT => "Select".into(),
+        VK_PRINT => "Print".into(),
+        VK_EXECUTE => "Exec".into(),
+        VK_HELP => "Help".into(),
+        VK_SLEEP => "Sleep".into(),
+        VK_NUMPAD0 => "Num0".into(),
+        VK_NUMPAD1 => "Num1".into(),
+        VK_NUMPAD2 => "Num2".into(),
+        VK_NUMPAD3 => "Num3".into(),
+        VK_NUMPAD4 => "Num4".into(),
+        VK_NUMPAD5 => "Num5".into(),
+        VK_NUMPAD6 => "Num6".into(),
+        VK_NUMPAD7 => "Num7".into(),
+        VK_NUMPAD8 => "Num8".into(),
+        VK_NUMPAD9 => "Num9".into(),
+        VK_MULTIPLY => "Num*".into(),
+        VK_ADD => "Num+".into(),
+        VK_SEPARATOR => "Num,".into(),
+        VK_SUBTRACT => "Num-".into(),
+        VK_DECIMAL => "Num.".into(),
+        VK_DIVIDE => "Num/".into(),
+        VK_VOLUME_MUTE => "Mute".into(),
+        VK_VOLUME_DOWN => "Vol-".into(),
+        VK_VOLUME_UP => "Vol+".into(),
+        VK_MEDIA_NEXT_TRACK => "Next".into(),
+        VK_MEDIA_PREV_TRACK => "Prev".into(),
+        VK_MEDIA_STOP => "Stop".into(),
+        VK_MEDIA_PLAY_PAUSE => "Play/Pause".into(),
+        VK_BROWSER_BACK => "BrowserBack".into(),
+        VK_BROWSER_FORWARD => "BrowserFwd".into(),
+        VK_BROWSER_REFRESH => "Refresh".into(),
+        VK_BROWSER_STOP => "BrowserStop".into(),
+        VK_BROWSER_SEARCH => "Search".into(),
+        VK_BROWSER_FAVORITES => "Favorites".into(),
+        VK_BROWSER_HOME => "BrowserHome".into(),
+        VK_LAUNCH_MAIL => "Mail".into(),
+        VK_LAUNCH_MEDIA_SELECT => "Media".into(),
+        VK_LAUNCH_APP1 => "App1".into(),
+        VK_LAUNCH_APP2 => "App2".into(),
+        VK_KANA => "Kana".into(),
+        VK_JUNJA => "Junja".into(),
+        VK_FINAL => "Final".into(),
+        VK_KANJI => "Kanji".into(),
+        VK_CONVERT => "Convert".into(),
+        VK_NONCONVERT => "NonConvert".into(),
+        VK_ACCEPT => "Accept".into(),
+        VK_MODECHANGE => "ModeChg".into(),
         _ => match vk {
             0xBA => ";".into(),
             0xBB => "=".into(),
@@ -457,6 +548,8 @@ fn vk_to_label(vk: u16) -> String {
             0xDC => "\\".into(),
             0xDD => "]".into(),
             0xDE => "'".into(),
+            0xDF => "OEM8".into(),
+            0xE2 => "\\".into(), // OEM102, extra key on ISO layouts
             _ => format!("K{:02X}", vk),
         },
     }

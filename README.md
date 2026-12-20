@@ -11,7 +11,8 @@ Node, no runtime dependencies.
 
 - Shortcuts Only mode (default): shows `Ctrl+C`, `Alt+Tab`, `Win+R` and
   special keys, not plain typing.
-- All Keys mode: shows everything.
+- All Keys mode: shows everything, with letter case (`a` vs `A`).
+- Proper labels for CapsLock, media/volume, numpad, navigation and IME keys.
 - Dual-legend keycaps: Shift+1 shows `[! over 1]`, resolved from your
   keyboard layout.
 - Repeat badge, status toast, bottom left/center/right anchors.
