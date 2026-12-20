@@ -34,7 +34,11 @@ use windows::{
             CreateBitmap, DeleteObject, GetMonitorInfoW, MonitorFromWindow, HGDIOBJ, MONITORINFO,
             MONITOR_DEFAULTTOPRIMARY,
         },
-        System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
+        System::{
+            LibraryLoader::GetModuleHandleW,
+            RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION},
+            Threading::CreateMutexW,
+        },
         UI::{
             HiDpi::{
                 GetDpiForWindow, SetProcessDpiAwarenessContext,
@@ -62,6 +66,8 @@ use windows::{
 };
 
 const WM_APP_TRAY: u32 = WM_APP + 2;
+/// Sent on session lock/unlock/switch (winuser.h).
+const WM_WTSSESSION_CHANGE: u32 = 0x02B1;
 const TIMER_ID: usize = 1;
 const TRAY_ID: u32 = 1;
 
@@ -219,6 +225,10 @@ fn main() {
             });
         });
 
+        // Get told about lock/unlock so stuck held keys can be cleared;
+        // the input reconciliation thread is the primary mechanism.
+        let _ = WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION);
+
         position_window(window);
         add_tray_icon(window);
         input::start_listener(sender, window, config);
@@ -272,7 +282,14 @@ unsafe extern "system" fn window_proc(
             }
             LRESULT(0)
         }
+        WM_WTSSESSION_CHANGE => {
+            // Lock/unlock: key-ups on the secure desktop never reach the
+            // hook, so forget any held keys instead of showing them stuck.
+            input::clear_held_state();
+            LRESULT(0)
+        }
         WM_DPICHANGED | WM_DISPLAYCHANGE => {
+            input::clear_held_state();
             position_window(window);
             draw(window);
             LRESULT(0)

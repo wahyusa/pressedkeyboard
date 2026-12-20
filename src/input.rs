@@ -16,7 +16,7 @@ use std::sync::{
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetKeyboardLayout, MapVirtualKeyExW, ToUnicodeEx, MAPVK_VK_TO_VSC, VIRTUAL_KEY,
+    GetAsyncKeyState, GetKeyState, GetKeyboardLayout, MapVirtualKeyExW, ToUnicodeEx, MAPVK_VK_TO_VSC, VIRTUAL_KEY,
     VK_ACCEPT, VK_ADD, VK_APPS, VK_BACK, VK_BROWSER_BACK, VK_BROWSER_FAVORITES, VK_BROWSER_FORWARD,
     VK_BROWSER_HOME, VK_BROWSER_REFRESH, VK_BROWSER_SEARCH, VK_BROWSER_STOP, VK_CAPITAL, VK_CLEAR,
     VK_CONTROL, VK_CONVERT, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN, VK_END, VK_ESCAPE,
@@ -176,6 +176,14 @@ pub fn start_listener(sender: Sender<InputEvent>, overlay_window: HWND, config: 
         held_vkeys: Mutex::new(BTreeSet::new()),
         last_chord: Mutex::new(Vec::new()),
     });
+    // Reconciliation thread: the hook never sees key-up events that happen
+    // on the secure desktop (Win+L lock screen, Ctrl+Alt+Del screen), so
+    // without this the chord would stay "held" forever after unlocking.
+    // Every 250 ms, drop held keys that are no longer physically down.
+    std::thread::spawn(|| loop {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        unsafe { reconcile_held_keys() };
+    });
     std::thread::spawn(|| unsafe {
         // WH_KEYBOARD_LL hooks are delivered to the installing thread, so
         // this thread must run a message loop for the hook to fire.
@@ -193,6 +201,88 @@ pub fn start_listener(sender: Sender<InputEvent>, overlay_window: HWND, config: 
 
         let _ = UnhookWindowsHookEx(hook);
     });
+}
+
+/// True while the key is physically down right now. The held set stores
+/// normalized modifiers, so check both left and right variants for those.
+unsafe fn physically_down(vk: u16) -> bool {
+    let variants: &[u16] = match VIRTUAL_KEY(vk) {
+        VK_SHIFT => &[VK_LSHIFT.0, VK_RSHIFT.0],
+        VK_CONTROL => &[VK_LCONTROL.0, VK_RCONTROL.0],
+        VK_MENU => &[VK_LMENU.0, VK_RMENU.0],
+        VK_LWIN => &[VK_LWIN.0, VK_RWIN.0],
+        _ => &[vk],
+    };
+    // GetAsyncKeyState high bit = key is currently down. (The low bit is
+    // toggle state for CapsLock/NumLock/ScrLk and must not be used here.)
+    variants
+        .iter()
+        .any(|&code| GetAsyncKeyState(code as i32) < 0)
+}
+
+/// Drop held keys whose key-up was missed (secure desktop, lock screen)
+/// and tell the overlay, exactly as if those key-ups had arrived.
+unsafe fn reconcile_held_keys() {
+    let Some(state) = LISTENER_STATE.get() else {
+        return;
+    };
+    let mut held = state.held_vkeys.lock().unwrap();
+    if held.is_empty() {
+        return;
+    }
+    let stale: Vec<u16> = held
+        .iter()
+        .copied()
+        .filter(|&vk| !physically_down(vk))
+        .collect();
+    if stale.is_empty() {
+        return;
+    }
+    for vk in stale {
+        held.remove(&vk);
+    }
+    emit_release_update(state, &held);
+}
+
+/// Forget all held keys at once (session lock/unlock, display change).
+pub fn clear_held_state() {
+    let Some(state) = LISTENER_STATE.get() else {
+        return;
+    };
+    let mut held = state.held_vkeys.lock().unwrap();
+    if held.is_empty() {
+        return;
+    }
+    held.clear();
+    unsafe { emit_release_update(state, &held) };
+}
+
+/// Send a key-up style update for the current held set, unless capturing
+/// a shortcut or paused, where the overlay shows nothing anyway.
+unsafe fn emit_release_update(state: &ListenerState, held: &BTreeSet<u16>) {
+    if state.config.capturing_shortcut.load(Ordering::Relaxed)
+        || !state.config.enabled.load(Ordering::Relaxed)
+    {
+        if held.is_empty() {
+            state.last_chord.lock().unwrap().clear();
+        }
+        return;
+    }
+    let last = state.last_chord.lock().unwrap().clone();
+    if last.is_empty() {
+        return;
+    }
+    let active_display = build_display_keys(held);
+    let all_released = active_display.is_empty();
+    if all_released {
+        state.last_chord.lock().unwrap().clear();
+    }
+    state.send(InputEvent::Key(KeyEvent {
+        keys: last,
+        pressed_keys: active_display.iter().map(|key| key.id).collect(),
+        is_down: false,
+        all_released,
+    }));
 }
 
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {

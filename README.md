@@ -60,7 +60,9 @@ The exe lands at `target\release\pressedkeyboard.exe`.
   show as those keys; combos handled entirely by the vendor driver emit no
   key, so nothing appears. See the support map for the ThinkPad probe
   details (`tools/probe-lenovo-fn-events.ps1`).
-- `Ctrl+Alt+Del` and `Win+L` cannot be captured; Windows handles them.
+- `Ctrl+Alt+Del` and `Win+L` switch to the Windows secure desktop, where
+  key releases are not delivered to the app; the overlay clears the chord
+  itself instead of leaving it stuck on screen.
 
 ## License
 
