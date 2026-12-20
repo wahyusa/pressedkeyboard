@@ -1,0 +1,358 @@
+<svg viewBox="0 0 1055 296" width="1055" height="296" role="img" aria-label="Keyboard support diagram" xmlns="http://www.w3.org/2000/svg">
+<rect width="1055" height="296" fill="#ffffff"/>
+<style>
+.key rect{stroke:#9aa3ad;stroke-width:1}
+.key text{text-anchor:middle;font-family:system-ui,Segoe UI,sans-serif;font-size:13px;fill:#1c1e21}
+.key .sub{font-size:10px;fill:#5a6470}
+.ok rect{fill:#e3f4e5}.mod rect{fill:#dbeafe}.dual rect{fill:#ede9fe;stroke:#8b5cf6}
+.tog rect{fill:#ccfbf1}.gen rect{fill:#fef3c7}.no rect{fill:#fee2e2;stroke:#dc2626;stroke-dasharray:4 3}
+</style>
+<g class="key ok"><rect x="10" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="31" y="35">Esc</text>
+</g>
+<g class="key ok"><rect x="79" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="100" y="35">F1</text>
+</g>
+<g class="key ok"><rect x="125" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="146" y="35">F2</text>
+</g>
+<g class="key ok"><rect x="171" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="192" y="35">F3</text>
+</g>
+<g class="key ok"><rect x="217" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="238" y="35">F4</text>
+</g>
+<g class="key ok"><rect x="286" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="307" y="35">F5</text>
+</g>
+<g class="key ok"><rect x="332" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="353" y="35">F6</text>
+</g>
+<g class="key ok"><rect x="378" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="399" y="35">F7</text>
+</g>
+<g class="key ok"><rect x="424" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="445" y="35">F8</text>
+</g>
+<g class="key ok"><rect x="493" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="514" y="35">F9</text>
+</g>
+<g class="key ok"><rect x="539" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="560" y="35">F10</text>
+</g>
+<g class="key ok"><rect x="585" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="606" y="35">F11</text>
+</g>
+<g class="key ok"><rect x="631" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="652" y="35">F12</text>
+</g>
+<g class="key ok"><rect x="688" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="710" y="35">PrtSc</text>
+</g>
+<g class="key tog"><rect x="734" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="756" y="35">ScrLk</text>
+</g>
+<g class="key tog"><rect x="780" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="802" y="35">Pause</text>
+</g>
+<g class="key tog"><rect x="838" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="859" y="35">Prev</text>
+</g>
+<g class="key tog"><rect x="884" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:11px" x="905" y="35">Play/Pause</text>
+</g>
+<g class="key tog"><rect x="930" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="951" y="35">Next</text>
+</g>
+<g class="key tog"><rect x="976" y="10" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="997" y="35">Mute</text>
+</g>
+<g class="key dual"><rect x="10" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="31" y="71">~</text>
+<text x="31" y="90">`</text>
+</g>
+<g class="key dual"><rect x="56" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="77" y="71">!</text>
+<text x="77" y="90">1</text>
+</g>
+<g class="key dual"><rect x="102" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="123" y="71">@</text>
+<text x="123" y="90">2</text>
+</g>
+<g class="key dual"><rect x="148" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="169" y="71">#</text>
+<text x="169" y="90">3</text>
+</g>
+<g class="key dual"><rect x="194" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="215" y="71">$</text>
+<text x="215" y="90">4</text>
+</g>
+<g class="key dual"><rect x="240" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="261" y="71">%</text>
+<text x="261" y="90">5</text>
+</g>
+<g class="key dual"><rect x="286" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="307" y="71">^</text>
+<text x="307" y="90">6</text>
+</g>
+<g class="key dual"><rect x="332" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="353" y="71">&</text>
+<text x="353" y="90">7</text>
+</g>
+<g class="key dual"><rect x="378" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="399" y="71">*</text>
+<text x="399" y="90">8</text>
+</g>
+<g class="key dual"><rect x="424" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="445" y="71">(</text>
+<text x="445" y="90">9</text>
+</g>
+<g class="key dual"><rect x="470" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="491" y="71">)</text>
+<text x="491" y="90">0</text>
+</g>
+<g class="key dual"><rect x="516" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="537" y="71">_</text>
+<text x="537" y="90">-</text>
+</g>
+<g class="key dual"><rect x="562" y="56" width="42" height="42" rx="6"/>
+<text class="sub" x="583" y="71">+</text>
+<text x="583" y="90">=</text>
+</g>
+<g class="key ok"><rect x="608" y="56" width="88" height="42" rx="6"/>
+<text style="font-size:11px" x="652" y="81">Backspace</text>
+</g>
+<g class="key ok"><rect x="712" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="732" y="81">Ins</text>
+</g>
+<g class="key ok"><rect x="758" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="778" y="81">Home</text>
+</g>
+<g class="key ok"><rect x="804" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="824" y="81">PgUp</text>
+</g>
+<g class="key tog"><rect x="861" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:11px" x="882" y="81">NumLock</text>
+</g>
+<g class="key ok"><rect x="907" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="928" y="81">Num/</text>
+</g>
+<g class="key ok"><rect x="953" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="974" y="81">Num*</text>
+</g>
+<g class="key ok"><rect x="999" y="56" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="1020" y="81">Num-</text>
+</g>
+<g class="key ok"><rect x="10" y="102" width="65" height="42" rx="6"/>
+<text style="font-size:13px" x="42" y="127">Tab</text>
+</g>
+<g class="key ok"><rect x="79" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="100" y="127">Q</text>
+</g>
+<g class="key ok"><rect x="125" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="146" y="127">W</text>
+</g>
+<g class="key ok"><rect x="171" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="192" y="127">E</text>
+</g>
+<g class="key ok"><rect x="217" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="238" y="127">R</text>
+</g>
+<g class="key ok"><rect x="263" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="284" y="127">T</text>
+</g>
+<g class="key ok"><rect x="309" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="330" y="127">Y</text>
+</g>
+<g class="key ok"><rect x="355" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="376" y="127">U</text>
+</g>
+<g class="key ok"><rect x="401" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="422" y="127">I</text>
+</g>
+<g class="key ok"><rect x="447" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="468" y="127">O</text>
+</g>
+<g class="key ok"><rect x="493" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="514" y="127">P</text>
+</g>
+<g class="key dual"><rect x="539" y="102" width="42" height="42" rx="6"/>
+<text class="sub" x="560" y="117">{</text>
+<text x="560" y="136">[</text>
+</g>
+<g class="key dual"><rect x="585" y="102" width="42" height="42" rx="6"/>
+<text class="sub" x="606" y="117">}</text>
+<text x="606" y="136">]</text>
+</g>
+<g class="key dual"><rect x="631" y="102" width="65" height="42" rx="6"/>
+<text class="sub" x="664" y="117">|</text>
+<text x="664" y="136">\</text>
+</g>
+<g class="key ok"><rect x="712" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="732" y="127">Del</text>
+</g>
+<g class="key ok"><rect x="758" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="778" y="127">End</text>
+</g>
+<g class="key ok"><rect x="804" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="824" y="127">PgDn</text>
+</g>
+<g class="key ok"><rect x="861" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="882" y="127">Num7</text>
+</g>
+<g class="key ok"><rect x="907" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="928" y="127">Num8</text>
+</g>
+<g class="key ok"><rect x="953" y="102" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="974" y="127">Num9</text>
+</g>
+<g class="key ok"><rect x="999" y="102" width="42" height="88" rx="6"/>
+<text style="font-size:13px" x="1020" y="150">Num+</text>
+</g>
+<g class="key tog"><rect x="10" y="148" width="76" height="42" rx="6"/>
+<text style="font-size:11px" x="48" y="173">CapsLock</text>
+</g>
+<g class="key ok"><rect x="90" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="112" y="173">A</text>
+</g>
+<g class="key ok"><rect x="136" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="158" y="173">S</text>
+</g>
+<g class="key ok"><rect x="182" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="204" y="173">D</text>
+</g>
+<g class="key ok"><rect x="228" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="250" y="173">F</text>
+</g>
+<g class="key ok"><rect x="274" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="296" y="173">G</text>
+</g>
+<g class="key ok"><rect x="320" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="342" y="173">H</text>
+</g>
+<g class="key ok"><rect x="366" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="388" y="173">J</text>
+</g>
+<g class="key ok"><rect x="412" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="434" y="173">K</text>
+</g>
+<g class="key ok"><rect x="458" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="480" y="173">L</text>
+</g>
+<g class="key dual"><rect x="504" y="148" width="42" height="42" rx="6"/>
+<text class="sub" x="526" y="163">:</text>
+<text x="526" y="182">;</text>
+</g>
+<g class="key dual"><rect x="550" y="148" width="42" height="42" rx="6"/>
+<text class="sub" x="572" y="163">"</text>
+<text x="572" y="182">'</text>
+</g>
+<g class="key ok"><rect x="596" y="148" width="100" height="42" rx="6"/>
+<text style="font-size:13px" x="646" y="173">Enter</text>
+</g>
+<g class="key ok"><rect x="861" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="882" y="173">Num4</text>
+</g>
+<g class="key ok"><rect x="907" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="928" y="173">Num5</text>
+</g>
+<g class="key ok"><rect x="953" y="148" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="974" y="173">Num6</text>
+</g>
+<g class="key mod"><rect x="10" y="194" width="100" height="42" rx="6"/>
+<text style="font-size:13px" x="60" y="219">Shift</text>
+</g>
+<g class="key ok"><rect x="114" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="134" y="219">Z</text>
+</g>
+<g class="key ok"><rect x="160" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="180" y="219">X</text>
+</g>
+<g class="key ok"><rect x="206" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="226" y="219">C</text>
+</g>
+<g class="key ok"><rect x="252" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="272" y="219">V</text>
+</g>
+<g class="key ok"><rect x="298" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="318" y="219">B</text>
+</g>
+<g class="key ok"><rect x="344" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="364" y="219">N</text>
+</g>
+<g class="key ok"><rect x="390" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="410" y="219">M</text>
+</g>
+<g class="key dual"><rect x="436" y="194" width="42" height="42" rx="6"/>
+<text class="sub" x="456" y="209"><</text>
+<text x="456" y="228">,</text>
+</g>
+<g class="key dual"><rect x="482" y="194" width="42" height="42" rx="6"/>
+<text class="sub" x="502" y="209">></text>
+<text x="502" y="228">.</text>
+</g>
+<g class="key dual"><rect x="528" y="194" width="42" height="42" rx="6"/>
+<text class="sub" x="548" y="209">?</text>
+<text x="548" y="228">/</text>
+</g>
+<g class="key mod"><rect x="574" y="194" width="122" height="42" rx="6"/>
+<text style="font-size:13px" x="635" y="219">Shift</text>
+</g>
+<g class="key ok"><rect x="758" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="778" y="219">↑</text>
+</g>
+<g class="key ok"><rect x="861" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="882" y="219">Num1</text>
+</g>
+<g class="key ok"><rect x="907" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="928" y="219">Num2</text>
+</g>
+<g class="key ok"><rect x="953" y="194" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="974" y="219">Num3</text>
+</g>
+<g class="key ok"><rect x="999" y="194" width="42" height="88" rx="6"/>
+<text style="font-size:11px" x="1020" y="242">NumEnter</text>
+</g>
+<g class="key mod"><rect x="10" y="240" width="54" height="42" rx="6"/>
+<text style="font-size:13px" x="37" y="265">Ctrl</text>
+</g>
+<g class="key no"><rect x="68" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="88" y="265">Fn</text>
+</g>
+<g class="key mod"><rect x="114" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="134" y="265">Win</text>
+</g>
+<g class="key mod"><rect x="160" y="240" width="54" height="42" rx="6"/>
+<text style="font-size:13px" x="186" y="265">Alt</text>
+</g>
+<g class="key ok"><rect x="217" y="240" width="260" height="42" rx="6"/>
+<text style="font-size:13px" x="347" y="265">Space</text>
+</g>
+<g class="key mod"><rect x="482" y="240" width="54" height="42" rx="6"/>
+<text style="font-size:13px" x="508" y="265">Alt</text>
+</g>
+<g class="key mod"><rect x="539" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="560" y="265">Win</text>
+</g>
+<g class="key ok"><rect x="585" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="606" y="265">Menu</text>
+</g>
+<g class="key mod"><rect x="631" y="240" width="54" height="42" rx="6"/>
+<text style="font-size:13px" x="658" y="265">Ctrl</text>
+</g>
+<g class="key ok"><rect x="700" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="721" y="265">←</text>
+</g>
+<g class="key ok"><rect x="746" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="767" y="265">↓</text>
+</g>
+<g class="key ok"><rect x="792" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="813" y="265">→</text>
+</g>
+<g class="key ok"><rect x="850" y="240" width="88" height="42" rx="6"/>
+<text style="font-size:13px" x="894" y="265">Num0</text>
+</g>
+<g class="key ok"><rect x="942" y="240" width="42" height="42" rx="6"/>
+<text style="font-size:13px" x="962" y="265">Num.</text>
+</g>
+</svg>

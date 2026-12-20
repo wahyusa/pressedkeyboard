@@ -19,6 +19,12 @@ Node, no runtime dependencies.
 - Click-through, always on top, never steals focus.
 - Tray icon and menu; toggle pause with `Ctrl+Shift+O`.
 
+## Keyboard support
+
+![Keyboard support map](docs/keyboard-support.svg)
+
+Full detailed version: [`docs/keyboard-support.html`](docs/keyboard-support.html)
+
 ## Build
 
 ```powershell
