@@ -32,3 +32,8 @@ Requires Windows 10 or 11, 64-bit.
   so nothing appears for them.
 - `Ctrl+Alt+Del` and `Win+L` are handled by Windows and cannot be captured.
 - The exe is unsigned (see SmartScreen note above).
+
+## License
+
+Mozilla Public License 2.0 (MPL-2.0). The `windows` crate dependency is
+MIT OR Apache-2.0.

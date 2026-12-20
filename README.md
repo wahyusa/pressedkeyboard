@@ -57,4 +57,5 @@ The exe lands at `target\release\pressedkeyboard.exe`.
 
 ## License
 
-No license yet. All rights reserved until one is added.
+Mozilla Public License 2.0 (MPL-2.0), see [`LICENSE`](LICENSE). The only
+dependency, the `windows` crate, is MIT OR Apache-2.0.

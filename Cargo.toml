@@ -3,6 +3,7 @@ name = "pressedkeyboard"
 version = "0.1.0"
 description = "Windows keystroke and shortcut overlay (Win32 + Direct2D)"
 edition = "2021"
+license = "MPL-2.0"
 
 [[bin]]
 name = "pressedkeyboard"
