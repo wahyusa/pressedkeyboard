@@ -8,20 +8,20 @@
 use std::collections::{HashMap, HashSet};
 use windows::{
     core::{w, Result},
+    Foundation::Numerics::Matrix3x2,
     Win32::{
         Foundation::{COLORREF, HWND, POINT, RECT, SIZE},
         Graphics::{
             Direct2D::{
                 Common::{
-                    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
-                    D2D_MATRIX_3X2_F, D2D_POINT_2F, D2D_RECT_F,
+                    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_GRADIENT_STOP,
+                    D2D1_PIXEL_FORMAT, D2D_POINT_2F, D2D_RECT_F,
                 },
                 D2D1CreateFactory, ID2D1Brush, ID2D1DCRenderTarget, ID2D1Factory,
                 ID2D1SolidColorBrush, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_EXTEND_MODE_CLAMP,
                 D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT, D2D1_GAMMA_2_2,
-                D2D1_GRADIENT_STOP, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
-                D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
+                D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RENDER_TARGET_PROPERTIES,
+                D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
                 D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
             },
             DirectWrite::{
@@ -165,13 +165,13 @@ impl Renderer {
                 return;
             }
             self.target.BeginDraw();
-            self.target.SetTransform(&D2D_MATRIX_3X2_F {
-                _11: self.scale,
-                _12: 0.0,
-                _21: 0.0,
-                _22: self.scale,
-                _31: 0.0,
-                _32: 0.0,
+            self.target.SetTransform(&Matrix3x2 {
+                M11: self.scale,
+                M12: 0.0,
+                M21: 0.0,
+                M22: self.scale,
+                M31: 0.0,
+                M32: 0.0,
             });
             self.target.Clear(Some(&color(0, 0, 0, 0.0)));
 
