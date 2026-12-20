@@ -7,6 +7,7 @@ on:
     paths:
       - src/**
       - Cargo.toml
+      - Cargo.lock
       - .github/workflows/build.yml
   workflow_dispatch:
 
@@ -31,7 +32,7 @@ jobs:
         uses: swatinem/rust-cache@v2
 
       - name: Build pressedkeyboard
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
