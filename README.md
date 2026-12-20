@@ -18,7 +18,7 @@ Full detailed version: [`docs/keyboard-support.html`](docs/keyboard-support.html
 - Dual-legend keycaps: Shift+1 shows `[! over 1]`, resolved from your
   keyboard layout.
 - Proper labels for CapsLock, media/volume, numpad, navigation and IME keys.
-- Repeat badge (`×N`), status toast, bottom left/center/right anchors.
+- Repeat badge (`×N`), status toast, bottom left/center/right positions.
 - Click-through, always on top, never steals focus. Records fine in
   entire-screen capture.
 
@@ -33,13 +33,13 @@ SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
 
 ## Usage
 
-- Tray icon: switch mode, switch anchor, pause/resume, change the toggle
+- Tray icon: switch mode, switch position, pause/resume, change the toggle
   shortcut, quit.
 - `Win+Shift+K`: pause/resume. Double-clicking the tray icon does the same.
   Change it via tray → **Change toggle shortcut...**, then press the new
   combination (needs at least one of Ctrl/Alt/Shift/Win; Esc cancels). Tray →
   **Reset toggle shortcut** restores `Win+Shift+K`.
-- Settings (mode, anchor, enabled, toggle shortcut) persist across
+- Settings (mode, position, enabled, toggle shortcut) persist across
   quit/relaunch in the registry at `HKCU\Software\pressedkeyboard`.
   No config file or folder. Delete that registry key to reset everything.
 - Only one copy runs at a time; launching it again does nothing.

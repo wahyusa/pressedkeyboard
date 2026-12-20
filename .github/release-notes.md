@@ -27,7 +27,7 @@ Requires Windows 10 or 11, 64-bit.
 - **Shortcuts Only** mode (default) shows combos like `Ctrl+C`, `Alt+Tab`,
   `Win+R`, `Shift+!` and special keys, but not plain typing.
 - **All Keys** mode shows everything, with letter case (`a` vs `A`).
-- Switch mode and bottom anchor (left / center / right) from the tray icon.
+- Switch mode and bottom position (left / center / right) from the tray icon.
 - `Win+Shift+K` pauses/resumes. Double-click the tray icon does the same.
 - Quit from the tray menu. Only one copy runs at a time; launching it again
   does nothing while it is already running.

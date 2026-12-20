@@ -907,9 +907,9 @@ fn show_tray_menu(window: HWND) {
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
         let toggle_text = if enabled {
-            format!("Pause / Resume HUD ({})", toggle.label())
+            format!("Pause / Resume overlay ({})", toggle.label())
         } else {
-            format!("Resume HUD ({})", toggle.label())
+            format!("Resume overlay ({})", toggle.label())
         };
         let toggle_label: Vec<u16> = toggle_text
             .encode_utf16()
@@ -944,17 +944,17 @@ fn show_tray_menu(window: HWND) {
             (
                 MENU_ANCHOR_CENTER,
                 Anchor::BottomCenter,
-                w!("Anchor: Bottom Center"),
+                w!("Position: Bottom Center"),
             ),
             (
                 MENU_ANCHOR_LEFT,
                 Anchor::BottomLeft,
-                w!("Anchor: Bottom Left"),
+                w!("Position: Bottom Left"),
             ),
             (
                 MENU_ANCHOR_RIGHT,
                 Anchor::BottomRight,
-                w!("Anchor: Bottom Right"),
+                w!("Position: Bottom Right"),
             ),
         ] {
             let _ = AppendMenuW(
