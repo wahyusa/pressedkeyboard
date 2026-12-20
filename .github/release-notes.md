@@ -16,8 +16,9 @@ keycaps at the bottom of the screen. One exe, no installer, no WebView2.
 
 ## Install
 
-1. Download `pressedkeyboard-v0.2.1-windows-x64.zip` below.
-2. Unzip it anywhere and run `pressedkeyboard.exe`.
+1. Download `pressedkeyboard-v0.2.1-windows-x64.exe` below and run it.
+   A zip of the same exe is attached too, for networks that block exe
+   downloads.
 3. Windows SmartScreen will warn because the exe is not code-signed yet:
    click **More info → Run anyway** if you trust this build. You can verify
    the download against `SHA256SUMS.txt`.

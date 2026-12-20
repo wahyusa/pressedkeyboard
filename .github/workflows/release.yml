@@ -24,14 +24,19 @@ jobs:
       - name: Build pressedkeyboard
         run: cargo build --release --locked
 
-      - name: Package release zip and checksums
+      - name: Package release exe, zip and checksums
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
+          $exe = "pressedkeyboard-$tag-windows-x64.exe"
           $zip = "pressedkeyboard-$tag-windows-x64.zip"
+          Copy-Item target/release/pressedkeyboard.exe $exe
           Compress-Archive -Path target/release/pressedkeyboard.exe -DestinationPath $zip
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  $zip" | Out-File -Encoding ascii SHA256SUMS.txt
+          $lines = foreach ($file in @($exe, $zip)) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $file"
+          }
+          $lines | Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
 
       - name: Create GitHub release
@@ -41,6 +46,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           gh release create $tag `
+            "pressedkeyboard-$tag-windows-x64.exe" `
             "pressedkeyboard-$tag-windows-x64.zip" `
             SHA256SUMS.txt `
             --title "pressedkeyboard $tag" `

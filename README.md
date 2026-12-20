@@ -24,9 +24,10 @@ Full detailed version: [`docs/keyboard-support.html`](docs/keyboard-support.html
 
 ## Download and run
 
-Get the zip from the
-[latest release](https://github.com/wahyusa/pressedkeyboard/releases),
-unzip, and run `pressedkeyboard.exe`. The exe is not code-signed yet, so
+Get the exe from the
+[latest release](https://github.com/wahyusa/pressedkeyboard/releases)
+and run it. A zip of the same exe is attached too, for networks that
+block exe downloads. The exe is not code-signed yet, so
 SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
 `SHA256SUMS.txt` on each release.
 
