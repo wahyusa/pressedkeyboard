@@ -25,7 +25,7 @@ use windows::{
     Win32::{
         Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, TRUE, WPARAM},
         Graphics::Gdi::{
-            CreateBitmap, DeleteObject, GetMonitorInfoW, MonitorFromWindow, MONITORINFO,
+            CreateBitmap, DeleteObject, GetMonitorInfoW, HGDIOBJ, MonitorFromWindow, MONITORINFO,
             MONITOR_DEFAULTTOPRIMARY,
         },
         System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
@@ -778,8 +778,8 @@ unsafe fn create_keycap_icon() -> Option<HICON> {
     };
     let icon = CreateIconIndirect(&info).ok();
     // The icon copies the bitmaps; ours can be deleted right away.
-    let _ = DeleteObject(color_bitmap.into());
-    let _ = DeleteObject(mask_bitmap.into());
+    let _ = DeleteObject(HGDIOBJ(color_bitmap.0));
+    let _ = DeleteObject(HGDIOBJ(mask_bitmap.0));
     icon
 }
 
