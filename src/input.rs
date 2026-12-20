@@ -1,7 +1,7 @@
 // Keyboard listener. Capture uses a WH_KEYBOARD_LL
 // low-level hook instead of Raw Input: shell-handled combinations such as
 // Alt+Tab and Win+R are never delivered to a RIDEV_INPUTSINK listener, but
-// the hook sees them. The chord logic is unchanged: Shortcuts Only default
+// the hook sees them. The combination logic is unchanged: Shortcuts Only default
 // with AltGr filtering, All Keys mode, and a configurable toggle shortcut
 // (default Win+Shift+K). Output
 // is InputEvent values over a channel plus a WM_APP_INPUT post to the
@@ -111,7 +111,7 @@ impl SharedConfig {
     }
 }
 
-/// One keycap in a chord. `id` is the normalized virtual-key code, stable
+/// One keycap in a key combination. `id` is the normalized virtual-key code, stable
 /// across label changes (e.g. releasing Shift while 1 is held), so pressed
 /// state matching never depends on the rendered text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,13 +127,13 @@ pub struct DisplayKey {
 
 #[derive(Clone, Debug)]
 pub struct KeyEvent {
-    /// Current chord keys in display order (modifiers first, then main key).
+    /// Current combination keys in display order (modifiers first, then main key).
     pub keys: Vec<DisplayKey>,
     /// Ids of keys that are physically held down right now.
     pub pressed_keys: Vec<u16>,
     /// True if this update was triggered by a key-down (vs key-up).
     pub is_down: bool,
-    /// True if all keys in the chord have been released.
+    /// True if all keys in the combination have been released.
     pub all_released: bool,
 }
 
@@ -149,7 +149,7 @@ struct ListenerState {
     overlay_window: isize,
     config: Arc<SharedConfig>,
     held_vkeys: Mutex<BTreeSet<u16>>,
-    last_chord: Mutex<Vec<DisplayKey>>,
+    last_combination: Mutex<Vec<DisplayKey>>,
 }
 
 impl ListenerState {
@@ -174,11 +174,11 @@ pub fn start_listener(sender: Sender<InputEvent>, overlay_window: HWND, config: 
         overlay_window: overlay_window.0 as isize,
         config,
         held_vkeys: Mutex::new(BTreeSet::new()),
-        last_chord: Mutex::new(Vec::new()),
+        last_combination: Mutex::new(Vec::new()),
     });
     // Reconciliation thread: the hook never sees key-up events that happen
     // on the secure desktop (Win+L lock screen, Ctrl+Alt+Del screen), so
-    // without this the chord would stay "held" forever after unlocking.
+    // without this the combination would stay "held" forever after unlocking.
     // Every 250 ms, drop held keys that are no longer physically down.
     std::thread::spawn(|| loop {
         std::thread::sleep(std::time::Duration::from_millis(250));
@@ -264,18 +264,18 @@ unsafe fn emit_release_update(state: &ListenerState, held: &BTreeSet<u16>) {
         || !state.config.enabled.load(Ordering::Relaxed)
     {
         if held.is_empty() {
-            state.last_chord.lock().unwrap().clear();
+            state.last_combination.lock().unwrap().clear();
         }
         return;
     }
-    let last = state.last_chord.lock().unwrap().clone();
+    let last = state.last_combination.lock().unwrap().clone();
     if last.is_empty() {
         return;
     }
     let active_display = build_display_keys(held);
     let all_released = active_display.is_empty();
     if all_released {
-        state.last_chord.lock().unwrap().clear();
+        state.last_combination.lock().unwrap().clear();
     }
     state.send(InputEvent::Key(KeyEvent {
         keys: last,
@@ -318,7 +318,7 @@ unsafe fn handle_key(raw_vk: u16, is_up: bool) {
         held.insert(vk);
     }
 
-    // Capturing a new toggle shortcut: swallow everything so the chord is
+    // Capturing a new toggle shortcut: swallow everything so the combination is
     // not shown as overlay keys and cannot trigger the old toggle.
     if state.config.capturing_shortcut.load(Ordering::Relaxed) {
         if is_up || was_held || is_modifier(vk) {
@@ -371,7 +371,7 @@ unsafe fn handle_key(raw_vk: u16, is_up: bool) {
     let active_display = build_display_keys(&held);
 
     if is_up {
-        let last = state.last_chord.lock().unwrap().clone();
+        let last = state.last_combination.lock().unwrap().clone();
         if last.is_empty() {
             return;
         }
@@ -396,7 +396,7 @@ unsafe fn handle_key(raw_vk: u16, is_up: bool) {
         return;
     }
 
-    *state.last_chord.lock().unwrap() = active_display.clone();
+    *state.last_combination.lock().unwrap() = active_display.clone();
 
     let payload = KeyEvent {
         pressed_keys: active_display.iter().map(|key| key.id).collect(),
@@ -590,7 +590,7 @@ unsafe fn build_display_keys(held: &BTreeSet<u16>) -> Vec<DisplayKey> {
         let mut base_label = vk_to_label(vk);
         // Letter case follows Shift XOR CapsLock, so All Keys mode shows
         // "a" vs "A" as typed. With Ctrl/Alt/Win held it stays uppercase
-        // (Ctrl+A chord convention).
+        // (Ctrl+A combination convention).
         if (b'A' as u16..=b'Z' as u16).contains(&vk)
             && !has_ctrl(held)
             && !has_alt(held)

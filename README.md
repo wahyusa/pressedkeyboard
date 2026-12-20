@@ -37,7 +37,7 @@ SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
   shortcut, quit.
 - `Win+Shift+K`: pause/resume. Double-clicking the tray icon does the same.
   Change it via tray → **Change toggle shortcut...**, then press the new
-  chord (needs at least one of Ctrl/Alt/Shift/Win; Esc cancels). Tray →
+  combination (needs at least one of Ctrl/Alt/Shift/Win; Esc cancels). Tray →
   **Reset toggle shortcut** restores `Win+Shift+K`.
 - Settings (mode, anchor, enabled, toggle shortcut) persist across
   quit/relaunch in the registry at `HKCU\Software\pressedkeyboard`.
@@ -62,7 +62,7 @@ The exe lands at `target\release\pressedkeyboard.exe`.
   key, so nothing appears. See the support map for the ThinkPad probe
   details (`tools/probe-lenovo-fn-events.ps1`).
 - `Ctrl+Alt+Del` and `Win+L` switch to the Windows secure desktop, where
-  key releases are not delivered to the app; the overlay clears the chord
+  key releases are not delivered to the app; the overlay clears the combination
   itself instead of leaving it stuck on screen.
 
 ## License
