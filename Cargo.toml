@@ -1,6 +1,6 @@
 [package]
 name = "pressedkeyboard"
-version = "0.2.1"
+version = "0.2.2"
 description = "Windows keystroke and shortcut overlay (Win32 + Direct2D)"
 edition = "2021"
 license = "MPL-2.0"

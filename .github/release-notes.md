@@ -1,25 +1,22 @@
-# pressedkeyboard v0.2.1
+# pressedkeyboard v0.2.2
 
 A small Windows keystroke overlay: pressed keys and shortcuts appear as
 keycaps at the bottom of the screen. One exe, no installer, no WebView2.
 
 ## What's new
 
-- **Fixed stuck keys after Win+L / Ctrl+Alt+Del**: key releases that happen
-  on the Windows secure desktop never reach the keyboard hook, so the chord
-  used to stay on screen until those keys were pressed again. The app now
-  reconciles held keys against their physical state and clears them on
-  session lock/unlock, so the overlay fades normally after you return.
-- Includes everything from v0.2.0: persistent registry settings, default
-  toggle shortcut `Win+Shift+K`, and a customizable toggle shortcut
-  (tray → **Change toggle shortcut...**).
+- **Direct exe download**: releases now attach
+  `pressedkeyboard-v0.2.2-windows-x64.exe` alongside the zip, so you can
+  download and run without unzipping. `SHA256SUMS.txt` covers both files.
+- No app changes since v0.2.1 (stuck-key fix after Win+L / Ctrl+Alt+Del,
+  persistent registry settings, `Win+Shift+K` toggle).
 
 ## Install
 
-1. Download `pressedkeyboard-v0.2.1-windows-x64.exe` below and run it.
+1. Download `pressedkeyboard-v0.2.2-windows-x64.exe` below and run it.
    A zip of the same exe is attached too, for networks that block exe
    downloads.
-3. Windows SmartScreen will warn because the exe is not code-signed yet:
+2. Windows SmartScreen will warn because the exe is not code-signed yet:
    click **More info → Run anyway** if you trust this build. You can verify
    the download against `SHA256SUMS.txt`.
 
