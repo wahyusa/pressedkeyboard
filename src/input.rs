@@ -48,12 +48,26 @@ impl SharedConfig {
     }
 }
 
+/// One keycap in a chord. `id` is the normalized virtual-key code, stable
+/// across label changes (e.g. releasing Shift while 1 is held), so pressed
+/// state matching never depends on the rendered text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayKey {
+    pub id: u16,
+    /// Main legend: the produced symbol for dual-legend caps (e.g. "!"),
+    /// otherwise the key name (e.g. "Ctrl", "A", "1").
+    pub label: String,
+    /// Smaller sub-legend under the main one for dual-legend caps, like a
+    /// real keycap face: "!" over "1". None for single-legend caps.
+    pub sub_label: Option<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct KeyEvent {
     /// Current chord keys in display order (modifiers first, then main key).
-    pub keys: Vec<String>,
-    /// Subset of keys that are physically held down right now.
-    pub pressed_keys: Vec<String>,
+    pub keys: Vec<DisplayKey>,
+    /// Ids of keys that are physically held down right now.
+    pub pressed_keys: Vec<u16>,
     /// True if this update was triggered by a key-down (vs key-up).
     pub is_down: bool,
     /// True if all keys in the chord have been released.
@@ -70,7 +84,7 @@ struct ListenerState {
     overlay_window: isize,
     config: Arc<SharedConfig>,
     held_vkeys: Mutex<BTreeSet<u16>>,
-    last_chord: Mutex<Vec<String>>,
+    last_chord: Mutex<Vec<DisplayKey>>,
 }
 
 impl ListenerState {
@@ -176,7 +190,7 @@ unsafe fn handle_key(raw_vk: u16, is_up: bool) {
         let all_released = active_display.is_empty();
         let payload = KeyEvent {
             keys: last,
-            pressed_keys: active_display,
+            pressed_keys: active_display.iter().map(|key| key.id).collect(),
             is_down: false,
             all_released,
         };
@@ -197,8 +211,8 @@ unsafe fn handle_key(raw_vk: u16, is_up: bool) {
     *state.last_chord.lock().unwrap() = active_display.clone();
 
     let payload = KeyEvent {
-        keys: active_display.clone(),
-        pressed_keys: active_display,
+        pressed_keys: active_display.iter().map(|key| key.id).collect(),
+        keys: active_display,
         is_down: true,
         all_released: false,
     };
@@ -316,26 +330,95 @@ unsafe fn should_show_in_shortcuts_mode(vk: u16, held: &BTreeSet<u16>) -> bool {
     true
 }
 
-fn build_display_keys(held: &BTreeSet<u16>) -> Vec<String> {
+unsafe fn build_display_keys(held: &BTreeSet<u16>) -> Vec<DisplayKey> {
     let mut out = Vec::new();
+    let mut modifier = |id: u16, label: &str| {
+        out.push(DisplayKey {
+            id,
+            label: label.to_string(),
+            sub_label: None,
+        });
+    };
     if has_ctrl(held) {
-        out.push("Ctrl".to_string());
+        modifier(VK_CONTROL.0, "Ctrl");
     }
     if has_win(held) {
-        out.push("Win".to_string());
+        modifier(VK_LWIN.0, "Win");
     }
     if has_alt(held) {
-        out.push("Alt".to_string());
+        modifier(VK_MENU.0, "Alt");
     }
     if has_shift(held) {
-        out.push("Shift".to_string());
+        modifier(VK_SHIFT.0, "Shift");
     }
     for &vk in held {
-        if !is_modifier(vk) {
-            out.push(vk_to_label(vk));
+        if is_modifier(vk) {
+            continue;
+        }
+        let base_label = vk_to_label(vk);
+        // Dual legend like a real keycap face: with Shift held, a digit or
+        // punctuation key shows the produced symbol as the main legend and
+        // the base key as the sub-legend (Shift + [! over 1]). Letters stay
+        // single-legend. The symbol lookup uses Shift alone, so Ctrl+Shift+1
+        // still shows the symbol.
+        let dual = if has_shift(held) {
+            shifted_symbol(vk, &base_label)
+        } else {
+            None
+        };
+        match dual {
+            Some(symbol) => out.push(DisplayKey {
+                id: vk,
+                label: symbol.to_string(),
+                sub_label: Some(base_label),
+            }),
+            None => out.push(DisplayKey {
+                id: vk,
+                label: base_label,
+                sub_label: None,
+            }),
         }
     }
     out
+}
+
+/// The single printable symbol Shift+key produces under the active
+/// foreground layout, when it differs from the base label. Returns None for
+/// letters, multi-char labels, dead keys, and keys whose shifted character
+/// is the same as the base. wFlags = 0x4 avoids mutating dead-key state.
+unsafe fn shifted_symbol(vk: u16, base_label: &str) -> Option<char> {
+    let mut base_chars = base_label.chars();
+    let base = base_chars.next()?;
+    if base_chars.next().is_some() || base.is_ascii_alphabetic() {
+        return None;
+    }
+
+    let fg = GetForegroundWindow();
+    let tid = GetWindowThreadProcessId(fg, None);
+    let hkl = GetKeyboardLayout(tid);
+
+    let mut key_state = [0u8; 256];
+    key_state[VK_SHIFT.0 as usize] = 0x80;
+    key_state[VK_LSHIFT.0 as usize] = 0x80;
+
+    let scan = MapVirtualKeyExW(vk as u32, MAPVK_VK_TO_VSC, hkl);
+    let mut out = [0u16; 8];
+    let count = ToUnicodeEx(vk as u32, scan, &key_state, &mut out, 0x4, hkl);
+    if count <= 0 {
+        return None;
+    }
+    let text = String::from_utf16(&out[..count as usize]).ok()?;
+    let mut chars = text.chars();
+    let symbol = chars.next()?;
+    if chars.next().is_some()
+        || symbol == base
+        || symbol.is_control()
+        || symbol.is_alphabetic()
+        || symbol.is_whitespace()
+    {
+        return None;
+    }
+    Some(symbol)
 }
 
 fn vk_to_label(vk: u16) -> String {

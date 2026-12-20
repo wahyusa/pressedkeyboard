@@ -5,6 +5,7 @@
 // with UpdateLayeredWindow. All drawing coordinates are logical pixels
 // physical pixels for the current DPI.
 
+use crate::input::DisplayKey;
 use std::collections::{HashMap, HashSet};
 use windows::{
     core::{w, Result},
@@ -60,16 +61,16 @@ const WIDE_KEYS: [&str; 10] = [
 /// Everything the renderer needs for one frame. Animation state lives in
 /// main.rs; this struct is just a snapshot of values for this frame.
 pub struct Frame<'a> {
-    pub keys: &'a [String],
-    pub pressed: &'a HashSet<String>,
-    /// 0.0 = fully up, 1.0 = fully pressed, per key label.
-    pub pressed_amount: &'a HashMap<String, f32>,
+    pub keys: &'a [DisplayKey],
+    pub pressed: &'a HashSet<u16>,
+    /// 0.0 = fully up, 1.0 = fully pressed, per key id.
+    pub pressed_amount: &'a HashMap<u16, f32>,
     pub repeat_count: u32,
     /// Pill opacity 0.0..=1.0.
     pub opacity: f32,
-    /// Pill vertical slide offset in logical pixels (12 when hidden).
+    /// Pill vertical slide offset in logical pixels (5 when hidden).
     pub slide_y: f32,
-    /// Pill scale (0.96 hidden, 1.0 shown, up to 1.035 on repeat pulse).
+    /// Pill scale (0.985 hidden, 1.0 shown, up to 1.012 on repeat pulse).
     pub pill_scale: f32,
     /// Key pop progress 0.0..=1.0, already eased.
     pub pop: f32,
@@ -81,6 +82,7 @@ pub struct Renderer {
     target: ID2D1DCRenderTarget,
     write_factory: IDWriteFactory,
     key_format: IDWriteTextFormat,
+    sub_format: IDWriteTextFormat,
     plus_format: IDWriteTextFormat,
     badge_format: IDWriteTextFormat,
     toast_format: IDWriteTextFormat,
@@ -112,6 +114,7 @@ impl Renderer {
 
             let write_factory: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             let key_format = make_format(&write_factory, 26.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?;
+            let sub_format = make_format(&write_factory, 14.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?;
             let plus_format = make_format(&write_factory, 20.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?;
             let badge_format = make_format(&write_factory, 16.0, DWRITE_FONT_WEIGHT_BOLD)?;
             let toast_format = make_format(&write_factory, 14.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?;
@@ -123,6 +126,7 @@ impl Renderer {
                 target,
                 write_factory,
                 key_format,
+                sub_format,
                 plus_format,
                 badge_format,
                 toast_format,
@@ -246,25 +250,26 @@ impl Renderer {
         };
         let opacity = frame.opacity;
 
-        // Soft shadow: a few offset translucent layers instead of a blur.
-        for i in 1..=4 {
+        // Soft shadow: a few offset translucent layers instead of a blur,
+        // kept faint so the pill stays low-profile.
+        for i in 1..=3 {
             let grow = i as f32 * 3.0;
             let shadow = D2D_RECT_F {
                 left: pill.left - grow,
-                top: pill.top - grow + 6.0,
+                top: pill.top - grow + 4.0,
                 right: pill.right + grow,
-                bottom: pill.bottom + grow + 6.0,
+                bottom: pill.bottom + grow + 4.0,
             };
-            self.fill_rounded(shadow, 20.0 + grow, color(0, 0, 0, 0.10 * opacity));
+            self.fill_rounded(shadow, 20.0 + grow, color(0, 0, 0, 0.06 * opacity));
         }
-        self.fill_rounded(pill, 20.0, color(16, 16, 20, 0.86 * opacity));
-        self.stroke_rounded(pill, 20.0, color(255, 255, 255, 0.14 * opacity), 1.0);
+        self.fill_rounded(pill, 20.0, color(16, 16, 20, 0.80 * opacity));
+        self.stroke_rounded(pill, 20.0, color(255, 255, 255, 0.10 * opacity), 1.0);
 
         // Keycaps, centered as a track inside the pill.
         let scale = frame.pill_scale;
         let mut cursor = center_x - (track_width * scale) / 2.0;
         let key_top = center_y - (54.0 * scale) / 2.0;
-        for (index, label) in frame.keys.iter().enumerate() {
+        for (index, key) in frame.keys.iter().enumerate() {
             if index > 0 {
                 cursor += 14.0 * scale;
                 let plus_rect = D2D_RECT_F {
@@ -277,19 +282,19 @@ impl Renderer {
                     "+",
                     &self.plus_format,
                     plus_rect,
-                    color(255, 255, 255, 0.42 * opacity),
+                    color(255, 255, 255, 0.35 * opacity),
                 );
                 cursor += 20.0 * scale;
             }
             let width = key_widths[index] * scale;
-            let amount = frame.pressed_amount.get(label).copied().unwrap_or(
-                if frame.pressed.contains(label) {
+            let amount = frame.pressed_amount.get(&key.id).copied().unwrap_or(
+                if frame.pressed.contains(&key.id) {
                     1.0
                 } else {
                     0.0
                 },
             );
-            self.draw_keycap(label, cursor, key_top, width, 54.0 * scale, amount, frame);
+            self.draw_keycap(key, cursor, key_top, width, 54.0 * scale, amount, frame);
             cursor += width;
             if index + 1 < frame.keys.len() {
                 cursor += 0.0; // gap is added before the plus sign
@@ -303,11 +308,11 @@ impl Renderer {
                 right: cursor + badge_width * scale,
                 bottom: center_y + 16.0 * scale,
             };
-            self.fill_rounded(badge, 16.0 * scale, color(165, 180, 252, 0.18 * opacity));
+            self.fill_rounded(badge, 16.0 * scale, color(165, 180, 252, 0.12 * opacity));
             self.stroke_rounded(
                 badge,
                 16.0 * scale,
-                color(165, 180, 252, 0.40 * opacity),
+                color(165, 180, 252, 0.28 * opacity),
                 1.0,
             );
             let label = format!("\u{00d7}{}", frame.repeat_count);
@@ -322,7 +327,7 @@ impl Renderer {
 
     fn draw_keycap(
         &self,
-        label: &str,
+        key: &DisplayKey,
         x: f32,
         y: f32,
         width: f32,
@@ -331,13 +336,13 @@ impl Renderer {
         frame: &Frame,
     ) {
         let opacity = frame.opacity;
-        // Key pop: scale 0.88 -> 1.0 and translateY 6 -> 0 over 170ms.
-        let pop_scale = 0.88 + 0.12 * frame.pop;
-        let pop_y = 6.0 * (1.0 - frame.pop);
-        // Pressed: translateY 3, lip 4 -> 1, scale 0.975.
-        let press_y = 3.0 * pressed_amount;
-        let lip = 4.0 - 3.0 * pressed_amount;
-        let total_scale = pop_scale * (1.0 - 0.025 * pressed_amount);
+        // Key pop, kept subtle: scale 0.96 -> 1.0, translateY 2 -> 0.
+        let pop_scale = 0.96 + 0.04 * frame.pop;
+        let pop_y = 2.0 * (1.0 - frame.pop);
+        // Pressed: translateY 2, lip 3 -> 1, scale 0.99.
+        let press_y = 2.0 * pressed_amount;
+        let lip = 3.0 - 2.0 * pressed_amount;
+        let total_scale = pop_scale * (1.0 - 0.01 * pressed_amount);
 
         let w = width * total_scale;
         let h = height * total_scale;
@@ -357,7 +362,7 @@ impl Renderer {
             right: rect.right,
             bottom: rect.bottom + 4.0 - 3.0 * pressed_amount,
         };
-        self.fill_rounded(shadow, 12.0, color(0, 0, 0, 0.32 * opacity * frame.pop));
+        self.fill_rounded(shadow, 12.0, color(0, 0, 0, 0.20 * opacity * frame.pop));
 
         // Lip: dark rounded rect behind, visible at the bottom edge.
         self.fill_rounded(rect, 12.0, color(16, 16, 20, opacity * frame.pop));
@@ -391,7 +396,7 @@ impl Renderer {
                 165,
                 180,
                 252,
-                (0.16 + 0.29 * pressed_amount) * opacity * frame.pop,
+                (0.12 + 0.18 * pressed_amount) * opacity * frame.pop,
             )
         } else {
             color(255, 255, 255, 0.16 * opacity * frame.pop)
@@ -407,17 +412,48 @@ impl Renderer {
             self.stroke_rounded(
                 ring,
                 14.0,
-                color(165, 180, 252, 0.16 * pressed_amount * opacity * frame.pop),
+                color(165, 180, 252, 0.08 * pressed_amount * opacity * frame.pop),
                 2.0,
             );
         }
 
-        self.draw_text(
-            label,
-            &self.key_format,
-            face,
-            color(247, 247, 250, opacity * frame.pop),
-        );
+        match &key.sub_label {
+            // Dual legend like a real keycap face: produced symbol on top,
+            // base key smaller and dimmer below it.
+            Some(sub_label) => {
+                let face_height = face.bottom - face.top;
+                let main_rect = D2D_RECT_F {
+                    top: face.top + face_height * 0.02,
+                    bottom: face.top + face_height * 0.64,
+                    ..face
+                };
+                let sub_rect = D2D_RECT_F {
+                    top: face.top + face_height * 0.58,
+                    bottom: face.bottom - face_height * 0.02,
+                    ..face
+                };
+                self.draw_text(
+                    &key.label,
+                    &self.key_format,
+                    main_rect,
+                    color(247, 247, 250, opacity * frame.pop),
+                );
+                self.draw_text(
+                    sub_label,
+                    &self.sub_format,
+                    sub_rect,
+                    color(247, 247, 250, 0.55 * opacity * frame.pop),
+                );
+            }
+            None => {
+                self.draw_text(
+                    &key.label,
+                    &self.key_format,
+                    face,
+                    color(247, 247, 250, opacity * frame.pop),
+                );
+            }
+        }
     }
 
     fn draw_toast(&self, text: &str, opacity: f32, slide_y: f32) {
@@ -429,7 +465,7 @@ impl Renderer {
             right: (LOGICAL_WIDTH + width) / 2.0,
             bottom: LOGICAL_HEIGHT - 14.0 + slide_y,
         };
-        self.fill_rounded(rect, 17.0, color(16, 16, 20, 0.90 * opacity));
+        self.fill_rounded(rect, 17.0, color(16, 16, 20, 0.84 * opacity));
         self.stroke_rounded(rect, 17.0, color(255, 255, 255, 0.14 * opacity), 1.0);
         self.draw_text(
             text,
@@ -439,7 +475,10 @@ impl Renderer {
         );
     }
 
-    fn key_width(&self, label: &str) -> f32 {
+    fn key_width(&self, key: &DisplayKey) -> f32 {
+        // Width follows the main legend; dual-legend caps are single
+        // characters and keep the standard 54px width.
+        let label = key.label.as_str();
         let text_width = self.measure(label, &self.key_format);
         let padding = if WIDE_KEYS.contains(&label) || label.chars().count() > 2 {
             44.0

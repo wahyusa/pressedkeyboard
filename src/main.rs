@@ -12,7 +12,7 @@
 mod input;
 mod render;
 
-use input::{CaptureMode, InputEvent, KeyEvent, SharedConfig, WM_APP_INPUT};
+use input::{CaptureMode, DisplayKey, InputEvent, KeyEvent, SharedConfig, WM_APP_INPUT};
 use render::{Frame, Renderer, LOGICAL_HEIGHT, LOGICAL_WIDTH};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -83,9 +83,9 @@ struct App {
     window_x: i32,
     window_y: i32,
 
-    keys: Vec<String>,
-    pressed: HashSet<String>,
-    pressed_amount: HashMap<String, f32>,
+    keys: Vec<DisplayKey>,
+    pressed: HashSet<u16>,
+    pressed_amount: HashMap<u16, f32>,
     opacity: f32,
     target_opacity: f32,
     hide_at: Option<Instant>,
@@ -97,6 +97,11 @@ struct App {
     toast: Option<(String, Instant)>,
     last_frame: Instant,
     timer_running: bool,
+    /// Quantized key of the last presented frame; identical frames are
+    /// skipped so a settled overlay does not redraw (flicker) every tick.
+    last_drawn: Option<String>,
+    force_draw: bool,
+    last_topmost: Option<Instant>,
     taskbar_created_message: u32,
 }
 
@@ -162,6 +167,9 @@ fn main() {
                 toast: None,
                 last_frame: Instant::now(),
                 timer_running: false,
+                last_drawn: None,
+                force_draw: true,
+                last_topmost: None,
                 taskbar_created_message: RegisterWindowMessageW(w!("TaskbarCreated")),
             });
         });
@@ -264,7 +272,19 @@ impl App {
             return;
         }
         let now = Instant::now();
-        let signature = event.keys.join("+");
+        let signature = event
+            .keys
+            .iter()
+            .map(|key| {
+                format!(
+                    "{}:{}:{}",
+                    key.id,
+                    key.label,
+                    key.sub_label.as_deref().unwrap_or("")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("+");
 
         if event.is_down {
             self.hide_at = None;
@@ -289,10 +309,12 @@ impl App {
             self.keys = event.keys.clone();
             self.pop_started = Some(now);
             for key in &self.keys {
-                self.pressed_amount.entry(key.clone()).or_insert(0.0);
+                self.pressed_amount.entry(key.id).or_insert(0.0);
             }
         }
-        self.pressed = event.pressed_keys.iter().cloned().collect();
+        self.pressed = event.pressed_keys.iter().copied().collect();
+        let current_ids: HashSet<u16> = self.keys.iter().map(|key| key.id).collect();
+        self.pressed_amount.retain(|id, _| current_ids.contains(id));
 
         if event.all_released {
             self.hide_at = Some(now + HOLD_DURATION);
@@ -344,24 +366,41 @@ impl App {
             }
         }
 
-        // Exponential smoothing approximates the CSS ease-out transitions.
-        let fade = 1.0 - (-dt * 14.0).exp();
+        // Exponential smoothing, kept gentle for a low-profile feel.
+        let fade = 1.0 - (-dt * 10.0).exp();
         self.opacity += (self.target_opacity - self.opacity) * fade;
-        if (self.opacity - self.target_opacity).abs() < 0.005 {
+        if (self.opacity - self.target_opacity).abs() < 0.01 {
             self.opacity = self.target_opacity;
         }
 
-        let press_step = 1.0 - (-dt * 28.0).exp();
+        let press_step = 1.0 - (-dt * 20.0).exp();
+        let mut press_animating = false;
         for (key, amount) in self.pressed_amount.iter_mut() {
             let target = if self.pressed.contains(key) { 1.0 } else { 0.0 };
             *amount += (target - *amount) * press_step;
-            if (*amount - target).abs() < 0.01 {
+            if (*amount - target).abs() < 0.02 {
                 *amount = target;
+            } else {
+                press_animating = true;
             }
         }
 
-        self.opacity > 0.001
-            || self.target_opacity > 0.0
+        // Keep the timer only while something is actually changing or a
+        // deadline (hide / toast expiry) is pending. A settled pill during
+        // the hold period still needs the hide deadline, but draw() skips
+        // unchanged frames, so nothing flickers.
+        let pop_active = self
+            .pop_started
+            .map(|started| started.elapsed().as_secs_f32() < 0.140)
+            .unwrap_or(false);
+        let pulse_active = self
+            .pulse_started
+            .map(|started| started.elapsed().as_secs_f32() < 0.140)
+            .unwrap_or(false);
+        self.opacity != self.target_opacity
+            || press_animating
+            || pop_active
+            || pulse_active
             || self.toast.is_some()
             || self.hide_at.is_some()
     }
@@ -369,7 +408,7 @@ impl App {
     fn pop_progress(&self) -> f32 {
         match self.pop_started {
             Some(started) => {
-                let t = (started.elapsed().as_secs_f32() / 0.170).clamp(0.0, 1.0);
+                let t = (started.elapsed().as_secs_f32() / 0.140).clamp(0.0, 1.0);
                 1.0 - (1.0 - t).powi(4)
             }
             None => 1.0,
@@ -379,13 +418,13 @@ impl App {
     fn pulse_scale(&self) -> f32 {
         match self.pulse_started {
             Some(started) => {
-                let t = started.elapsed().as_secs_f32() / 0.180;
+                let t = started.elapsed().as_secs_f32() / 0.140;
                 if t >= 1.0 {
                     1.0
                 } else if t < 0.45 {
-                    1.0 + 0.035 * (t / 0.45)
+                    1.0 + 0.012 * (t / 0.45)
                 } else {
-                    1.035 - 0.035 * ((t - 0.45) / 0.55)
+                    1.012 - 0.012 * ((t - 0.45) / 0.55)
                 }
             }
             None => 1.0,
@@ -400,18 +439,37 @@ fn tick(window: HWND) {
             .map(|app| app.update())
             .unwrap_or(false)
     });
-    // Reassert topmost while visible so fullscreen/topmost apps and
-    // virtual-desktop switches cannot bury the overlay permanently.
-    unsafe {
-        let _ = SetWindowPos(
-            window,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        );
+    // Reassert topmost at most once a second while visible, so fullscreen
+    // or topmost apps cannot bury the overlay permanently, without
+    // churning the z-order (and risking flicker) on every frame.
+    let reassert_topmost = APP.with(|app| {
+        let mut app = app.borrow_mut();
+        match app.as_mut() {
+            Some(app) if app.opacity > 0.001 => {
+                let due = app
+                    .last_topmost
+                    .map(|at| at.elapsed() >= Duration::from_secs(1))
+                    .unwrap_or(true);
+                if due {
+                    app.last_topmost = Some(Instant::now());
+                }
+                due
+            }
+            _ => false,
+        }
+    });
+    if reassert_topmost {
+        unsafe {
+            let _ = SetWindowPos(
+                window,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
     }
     draw(window);
     if !needs_more {
@@ -453,28 +511,74 @@ fn draw(window: HWND) {
             return;
         };
 
+        // Quantize animation values so tiny per-frame changes neither
+        // redraw nor shimmer: opacity in 0.01 steps, pop in 0.02 steps,
+        // pressed amounts in 0.02 steps.
+        let quantize = |value: f32, step: f32| (value / step).round() * step;
+        let opacity = quantize(app.opacity, 0.01);
+        let pop = quantize(app.pop_progress(), 0.02);
+        let pulse = quantize(app.pulse_scale(), 0.002);
+        let pressed_amount: HashMap<u16, f32> = app
+            .pressed_amount
+            .iter()
+            .map(|(id, amount)| (*id, quantize(*amount, 0.02)))
+            .collect();
+
         let toast = app.toast.as_ref().map(|(text, started)| {
             let elapsed = started.elapsed().as_secs_f32();
             let total = TOAST_DURATION.as_secs_f32();
-            let opacity = if elapsed < 0.2 {
+            let raw_opacity = if elapsed < 0.2 {
                 elapsed / 0.2
             } else if elapsed > total - 0.2 {
                 ((total - elapsed) / 0.2).max(0.0)
             } else {
                 1.0
             };
-            (text.as_str(), opacity, 8.0 * (1.0 - opacity))
+            let toast_opacity = quantize(raw_opacity, 0.02);
+            (text.as_str(), toast_opacity, 4.0 * (1.0 - toast_opacity))
         });
+
+        let frame_key = format!(
+            "{:?}|{:?}|{:?}|{}|{:.2}|{:.2}|{:.3}|{:?}",
+            app.keys
+                .iter()
+                .map(|key| (key.id, &key.label, &key.sub_label))
+                .collect::<Vec<_>>(),
+            {
+                let mut ids: Vec<u16> = app.pressed.iter().copied().collect();
+                ids.sort_unstable();
+                ids
+            },
+            {
+                let mut amounts: Vec<(u16, i32)> = pressed_amount
+                    .iter()
+                    .map(|(id, amount)| (*id, (amount * 50.0) as i32))
+                    .collect();
+                amounts.sort_unstable();
+                amounts
+            },
+            app.repeat_count,
+            opacity,
+            pop,
+            pulse,
+            toast.map(|(text, toast_opacity, _)| (text, (toast_opacity * 50.0) as i32)),
+        );
+        if !app.force_draw && app.last_drawn.as_deref() == Some(frame_key.as_str()) {
+            app.renderer = Some(renderer);
+            return;
+        }
+        app.last_drawn = Some(frame_key);
+        app.force_draw = false;
 
         let frame = Frame {
             keys: &app.keys,
             pressed: &app.pressed,
-            pressed_amount: &app.pressed_amount,
+            pressed_amount: &pressed_amount,
             repeat_count: app.repeat_count,
-            opacity: app.opacity,
-            slide_y: 12.0 * (1.0 - app.opacity),
-            pill_scale: (0.96 + 0.04 * app.opacity) * app.pulse_scale(),
-            pop: app.pop_progress(),
+            opacity,
+            slide_y: 5.0 * (1.0 - opacity),
+            pill_scale: (0.985 + 0.015 * opacity) * pulse,
+            pop,
             toast,
         };
         renderer.draw(window, app.window_x, app.window_y, &frame);
@@ -524,6 +628,7 @@ fn position_window(window: HWND) {
             if let Some(app) = cell.borrow_mut().as_mut() {
                 app.window_x = x;
                 app.window_y = y;
+                app.force_draw = true;
                 match app.renderer.as_mut() {
                     Some(renderer) => renderer.resize(width, height, scale),
                     None => {

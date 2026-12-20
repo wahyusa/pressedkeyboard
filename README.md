@@ -12,6 +12,8 @@ Node, no runtime dependencies.
 - Shortcuts Only mode (default): shows `Ctrl+C`, `Alt+Tab`, `Win+R` and
   special keys, not plain typing.
 - All Keys mode: shows everything.
+- Dual-legend keycaps: Shift+1 shows `[! over 1]`, resolved from your
+  keyboard layout.
 - Repeat badge, status toast, bottom left/center/right anchors.
 - Click-through, always on top, never steals focus.
 - Tray icon and menu; toggle pause with `Ctrl+Shift+O`.
