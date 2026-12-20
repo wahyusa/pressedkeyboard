@@ -1,15 +1,16 @@
-// RIDEV_INPUTSINK, Shortcuts Only default with AltGr filtering, All Keys
-// mode, and the Ctrl+Shift+O toggle. Only the output changed: instead of
-// WM_APP_INPUT to the overlay window so its message loop wakes up.
+// low-level hook instead of Raw Input: shell-handled combinations such as
+// Alt+Tab and Win+R are never delivered to a RIDEV_INPUTSINK listener, but
+// the hook sees them. The chord logic is unchanged: Shortcuts Only default
+// with AltGr filtering, All Keys mode, and the Ctrl+Shift+O toggle. Output
+// is InputEvent values over a channel plus a WM_APP_INPUT post to the
+// overlay window so its message loop wakes up.
 
 use std::collections::BTreeSet;
-use std::mem::size_of;
 use std::sync::mpsc::Sender;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc, Mutex, OnceLock,
 };
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -19,14 +20,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SNAPSHOT, VK_SPACE, VK_TAB,
     VK_UP,
 };
-use windows::Win32::UI::Input::{
-    GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
-    RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD,
-};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow, GetMessageW,
-    GetWindowThreadProcessId, PostMessageW, RegisterClassW, TranslateMessage, HWND_MESSAGE, MSG,
-    RI_KEY_BREAK, RI_KEY_E0, WM_APP, WM_INPUT, WNDCLASSW,
+    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
+    PostMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
+    LLKHF_UP, MSG, WH_KEYBOARD_LL, WM_APP,
 };
 
 pub const WM_APP_INPUT: u32 = WM_APP + 1;
@@ -101,100 +98,40 @@ pub fn start_listener(sender: Sender<InputEvent>, overlay_window: HWND, config: 
         last_chord: Mutex::new(Vec::new()),
     });
     std::thread::spawn(|| unsafe {
+        // WH_KEYBOARD_LL hooks are delivered to the installing thread, so
+        // this thread must run a message loop for the hook to fire.
         let hinstance = GetModuleHandleW(None).unwrap_or_default();
-        let class_name: Vec<u16> = "pressedkeyboardRawInputWindow\0".encode_utf16().collect();
-
-        let wc = WNDCLASSW {
-            lpfnWndProc: Some(wnd_proc),
-            hInstance: hinstance.into(),
-            lpszClassName: PCWSTR(class_name.as_ptr()),
-            ..Default::default()
-        };
-        RegisterClassW(&wc);
-
-        let hwnd = match CreateWindowExW(
-            Default::default(),
-            PCWSTR(class_name.as_ptr()),
-            PCWSTR(class_name.as_ptr()),
-            Default::default(),
-            0,
-            0,
-            0,
-            0,
-            HWND_MESSAGE,
-            None,
-            hinstance,
-            None,
-        ) {
+        let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), hinstance, 0) {
             Ok(h) => h,
             Err(_) => return,
         };
-
-        let rid = RAWINPUTDEVICE {
-            usUsagePage: 0x01, // Generic Desktop Controls
-            usUsage: 0x06,     // Keyboard
-            dwFlags: RIDEV_INPUTSINK,
-            hwndTarget: hwnd,
-        };
-
-        if RegisterRawInputDevices(&[rid], size_of::<RAWINPUTDEVICE>() as u32).is_err() {
-            return;
-        }
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).into() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+
+        let _ = UnhookWindowsHookEx(hook);
     });
 }
 
-unsafe extern "system" fn wnd_proc(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
-    if msg == WM_INPUT {
-        handle_raw_input(HRAWINPUT(lparam.0 as *mut _));
-        return LRESULT(0);
+unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code >= 0 {
+        let kb = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
+        let is_up = (kb.flags.0 & LLKHF_UP.0) != 0;
+        handle_key(kb.vkCode as u16, is_up);
     }
-    DefWindowProcW(hwnd, msg, wparam, lparam)
+    // Always pass the event on; we only observe, never swallow keys.
+    CallNextHookEx(None, code, wparam, lparam)
 }
 
-unsafe fn handle_raw_input(hraw: HRAWINPUT) {
-    let mut size: u32 = 0;
-    let header_size = size_of::<RAWINPUTHEADER>() as u32;
-    if GetRawInputData(hraw, RID_INPUT, None, &mut size, header_size) != 0 || size == 0 {
-        return;
-    }
-
-    let mut buffer = vec![0u8; size as usize];
-    let read = GetRawInputData(
-        hraw,
-        RID_INPUT,
-        Some(buffer.as_mut_ptr() as *mut _),
-        &mut size,
-        header_size,
-    );
-    if read == u32::MAX {
-        return;
-    }
-
-    let raw = &*(buffer.as_ptr() as *const RAWINPUT);
-    if raw.header.dwType != RIM_TYPEKEYBOARD.0 {
-        return;
-    }
-
-    let kb = raw.data.keyboard;
-    let raw_vk = kb.VKey;
+unsafe fn handle_key(raw_vk: u16, is_up: bool) {
     if raw_vk == 0xFF || raw_vk == 0 {
         return;
     }
 
-    let is_up = (kb.Flags & RI_KEY_BREAK as u16) != 0;
-    let is_e0 = (kb.Flags & RI_KEY_E0 as u16) != 0;
-    let vk = normalize_vk(raw_vk, kb.MakeCode, is_e0);
+    let vk = normalize_vk(raw_vk);
 
     let Some(state) = LISTENER_STATE.get() else {
         return;
@@ -268,16 +205,13 @@ unsafe fn handle_raw_input(hraw: HRAWINPUT) {
     state.send(InputEvent::Key(payload));
 }
 
-fn normalize_vk(vk: u16, make_code: u16, is_e0: bool) -> u16 {
+fn normalize_vk(vk: u16) -> u16 {
     match VIRTUAL_KEY(vk) {
         VK_SHIFT | VK_LSHIFT | VK_RSHIFT => VK_SHIFT.0,
         VK_CONTROL | VK_LCONTROL | VK_RCONTROL => VK_CONTROL.0,
         VK_MENU | VK_LMENU | VK_RMENU => VK_MENU.0,
         VK_LWIN | VK_RWIN => VK_LWIN.0,
-        _ => {
-            let _ = (make_code, is_e0);
-            vk
-        }
+        _ => vk,
     }
 }
 
