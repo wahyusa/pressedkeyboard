@@ -1,0 +1,23 @@
+[package]
+name = "pressedkeyboard"
+version = "0.1.0"
+description = "Windows keystroke and shortcut overlay (Win32)"
+edition = "2021"
+
+[[bin]]
+name = "pressedkeyboard"
+path = "src/main.rs"
+
+[dependencies]
+windows = { version = "0.58", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
