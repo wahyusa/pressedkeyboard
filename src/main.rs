@@ -1001,7 +1001,11 @@ fn show_tray_menu(window: HWND) {
             menu,
             MF_STRING,
             MENU_START_MENU_SHORTCUT,
-            w!("Create Start Menu shortcut"),
+            if start_menu_shortcut_path().is_some_and(|path| path.exists()) {
+                w!("Remove Start Menu shortcut")
+            } else {
+                w!("Create Start Menu shortcut")
+            },
         );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit"));
@@ -1112,12 +1116,17 @@ fn apply_menu_command(window: HWND, command: usize) {
             });
         }
         MENU_START_MENU_SHORTCUT => {
-            let ok = create_start_menu_shortcut();
+            let exists = start_menu_shortcut_path().is_some_and(|path| path.exists());
+            let (ok, message) = if exists {
+                (remove_start_menu_shortcut(), "Start Menu shortcut removed")
+            } else {
+                (create_start_menu_shortcut(), "Start Menu shortcut created")
+            };
             APP.with(|app| {
                 if let Some(app) = app.borrow_mut().as_mut() {
                     app.show_toast(
                         if ok {
-                            "Start Menu shortcut created"
+                            message
                         } else {
                             "Start Menu shortcut failed"
                         }
@@ -1146,11 +1155,9 @@ fn create_start_menu_shortcut() -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
-    let Some(appdata) = std::env::var_os("APPDATA") else {
+    let Some(link_path) = start_menu_shortcut_path() else {
         return false;
     };
-    let link_path = std::path::PathBuf::from(appdata)
-        .join("Microsoft\\Windows\\Start Menu\\Programs\\pressedkeyboard.lnk");
     let exe_wide: Vec<u16> = exe
         .as_os_str()
         .to_string_lossy()
@@ -1186,4 +1193,20 @@ fn create_start_menu_shortcut() -> bool {
         };
         file.Save(PCWSTR(link_wide.as_ptr()), TRUE).is_ok()
     }
+}
+
+
+fn start_menu_shortcut_path() -> Option<std::path::PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    Some(
+        std::path::PathBuf::from(appdata)
+            .join("Microsoft\\Windows\\Start Menu\\Programs\\pressedkeyboard.lnk"),
+    )
+}
+
+fn remove_start_menu_shortcut() -> bool {
+    let Some(path) = start_menu_shortcut_path() else {
+        return false;
+    };
+    std::fs::remove_file(path).is_ok()
 }
