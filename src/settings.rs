@@ -109,7 +109,7 @@ fn write_dword(name: &str, value: u32) {
             HKEY_CURRENT_USER,
             w!("Software\\pressedkeyboard"),
             windows::core::PCWSTR(wide_name.as_ptr()),
-            REG_DWORD,
+            REG_DWORD.0,
             Some(&value as *const u32 as *const core::ffi::c_void),
             std::mem::size_of::<u32>() as u32,
         );
