@@ -97,7 +97,7 @@ unsafe extern "system" fn window_proc(
             // COLORREF is 0x00BBGGRR.
             let background = CreateSolidBrush(COLORREF(0x0014_1010));
             FillRect(device_context, &client_rect, background);
-            let _ = DeleteObject(background.into());
+            let _ = DeleteObject(background);
 
             SetBkMode(device_context, TRANSPARENT);
             SetTextColor(device_context, COLORREF(0x00FA_F7F7));
