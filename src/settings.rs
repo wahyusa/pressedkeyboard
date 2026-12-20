@@ -176,3 +176,13 @@ fn read_run_value() -> Option<String> {
     let len = (size as usize / 2).saturating_sub(1).min(buffer.len());
     Some(String::from_utf16_lossy(&buffer[..len]))
 }
+
+/// If launch-at-startup is on but points at an old exe location (the exe
+/// was moved, or a package manager updated it into a new folder), point it
+/// at the current exe. Does nothing when the option is off, which is the
+/// default.
+pub fn repair_autostart_path() {
+    if read_run_value().is_some() && !autostart_enabled() {
+        let _ = set_autostart(true);
+    }
+}

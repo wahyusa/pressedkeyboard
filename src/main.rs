@@ -165,6 +165,15 @@ fn main() {
 
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
+        // Self-repair after the exe moves or a package manager updates it
+        // into a new folder: repoint launch-at-startup and the Start Menu
+        // shortcut at the current exe, but only if the user enabled them.
+        // Both are off/absent by default.
+        settings::repair_autostart_path();
+        if start_menu_shortcut_path().is_some_and(|path| path.exists()) {
+            let _ = create_start_menu_shortcut();
+        }
+
         let instance = GetModuleHandleW(None).expect("GetModuleHandleW failed");
         let class_name: PCWSTR = w!("pressedkeyboardWindow");
         let window_class = WNDCLASSW {
@@ -995,7 +1004,7 @@ fn show_tray_menu(window: HWND) {
                     Default::default()
                 },
             MENU_AUTOSTART,
-            w!("Launch at Windows sign-in"),
+            w!("Launch at startup"),
         );
         let _ = AppendMenuW(
             menu,
@@ -1104,11 +1113,11 @@ fn apply_menu_command(window: HWND, command: usize) {
                 if let Some(app) = app.borrow_mut().as_mut() {
                     app.show_toast(
                         if ok && target {
-                            "Launch at Windows sign-in: on"
+                            "Launch at startup: on"
                         } else if ok {
-                            "Launch at Windows sign-in: off"
+                            "Launch at startup: off"
                         } else {
-                            "Launch at Windows sign-in: failed"
+                            "Launch at startup: failed"
                         }
                         .to_string(),
                     );

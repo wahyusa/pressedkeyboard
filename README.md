@@ -34,7 +34,7 @@ SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
 ## Usage
 
 - Tray icon: switch mode, switch position, pause/resume, change the toggle
-  shortcut, launch at Windows sign-in,
+  shortcut, launch at startup,
   create a Start Menu shortcut, quit.
 - `Win+Shift+K`: pause/resume. Double-clicking the tray icon does the same.
   Change it via tray → **Change toggle shortcut...**, then press the new
@@ -44,11 +44,12 @@ SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
   quit/relaunch in the registry at `HKCU\Software\pressedkeyboard`.
   No config file or folder. Delete that registry key to reset everything.
 - Only one copy runs at a time; launching it again does nothing.
-- Tray → **Launch at Windows sign-in** registers the exe in the per-user Run
+- Tray → **Launch at startup** registers the exe in the per-user Run
   registry key. Tray → **Create Start Menu shortcut** adds a Start Menu
   entry, so the app can be launched from Start search or Win+R by name.
-  Both point at the exe location at the time you enable them; if you move
-  the exe, toggle them again.
+  Both are off by default. If the exe moves or a package manager updates
+  it into a new folder, the app repoints both at the current exe on next
+  launch, as long as you had enabled them.
 
 ## Build from source
 
