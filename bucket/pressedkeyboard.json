@@ -1,0 +1,38 @@
+{
+    "version": "0.3.0",
+    "description": "Windows overlay that shows pressed keys and shortcuts as keycaps.",
+    "homepage": "https://github.com/wahyusa/pressedkeyboard",
+    "license": "MPL-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/wahyusa/pressedkeyboard/releases/download/v0.3.0/pressedkeyboard-v0.3.0-windows-x64.zip",
+            "hash": "a555e8c61ba0dff13887900931cce7bac38dc86b10e17387a9760635ada2e911"
+        }
+    },
+    "bin": "pressedkeyboard.exe",
+    "shortcuts": [
+        [
+            "pressedkeyboard.exe",
+            "pressedkeyboard"
+        ]
+    ],
+    "uninstaller": {
+        "script": [
+            "Remove-Item \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\pressedkeyboard.lnk\" -ErrorAction SilentlyContinue",
+            "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'pressedkeyboard' -ErrorAction SilentlyContinue"
+        ]
+    },
+    "checkver": {
+        "github": "https://github.com/wahyusa/pressedkeyboard"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/wahyusa/pressedkeyboard/releases/download/v$version/pressedkeyboard-v$version-windows-x64.zip"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/wahyusa/pressedkeyboard/releases/download/v$version/SHA256SUMS.txt"
+        }
+    }
+}

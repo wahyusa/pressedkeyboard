@@ -27,7 +27,7 @@ Full detailed version: [`docs/keyboard-support.html`](docs/keyboard-support.html
 ### Scoop
 
 ```powershell
-scoop bucket add wahyusa https://github.com/wahyusa/scoop-bucket
+scoop bucket add pressedkeyboard https://github.com/wahyusa/pressedkeyboard
 scoop install pressedkeyboard
 ```
 
