@@ -7,16 +7,14 @@ Windows 10/11, 64-bit.
 Native Win32 + Direct2D/DirectWrite, written in Rust. No Electron, no
 Node, no runtime dependencies.
 
-Current state: scaffold. A topmost borderless Win32 window with a message
-loop, proving the crate and CI compile and produce a standalone
-`pressedkeyboard.exe`. Right-click the window to close.
+## Features
 
-Planned, in order:
-
-1. Layered transparent click-through overlay with per-pixel alpha.
-2. Direct2D + DirectWrite keycap rendering and animation.
-3. Keyboard capture for shortcuts and special keys.
-4. Tray icon and menu via `Shell_NotifyIcon` / `TrackPopupMenu`.
+- Shortcuts Only mode (default): shows `Ctrl+C`, `Alt+Tab`, `Win+R` and
+  special keys, not plain typing.
+- All Keys mode: shows everything.
+- Repeat badge, status toast, bottom left/center/right anchors.
+- Click-through, always on top, never steals focus.
+- Tray icon and menu; toggle pause with `Ctrl+Shift+O`.
 
 ## Build
 
