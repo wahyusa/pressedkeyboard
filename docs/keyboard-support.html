@@ -19,8 +19,7 @@ code{background:#f2f4f7;padding:1px 5px;border-radius:4px}
 <p>What the overlay records, based on the capture code in
 <code>src/input.rs</code>. Capture is an observe-only
 <code>WH_KEYBOARD_LL</code> low-level hook: keys are never swallowed.
-Diagram is a generic full-size keyboard; laptop keyboards omit some keys
-(see ThinkPad notes).</p>
+Diagram is a generic full-size keyboard; laptop keyboards omit some keys.</p>
 <p class="legend">
 <span style="background:#e3f4e5">supported, proper label</span>
 <span style="background:#dbeafe">modifier</span>
@@ -407,7 +406,7 @@ pause/resume shortcut (customizable from the tray menu) and shows a status toast
 <tr><td>Alt+Tab, Win+R, Win+arrows, etc.</td><td>yes</td><td>The low-level hook sees shell-handled combos that Raw Input never receives. Verified by the maintainer.</td></tr>
 <tr><td>Ctrl+Alt+Del</td><td>briefly</td><td>Key-downs may show, then Windows switches to the secure desktop and key releases are never delivered. Held keys are reconciled against physical state and cleared on session change, so the combination does not stay stuck.</td></tr>
 <tr><td>Win+L</td><td>briefly</td><td>Windows locks immediately; the overlay is not visible on the lock screen, and the combination is cleared instead of staying stuck after unlock.</td></tr>
-<tr><td>Fn (alone or as a modifier)</td><td>no</td><td>Fn is handled by keyboard firmware/embedded controller and produces no virtual key for Windows. Fn combos that emit standard or media keys (volume, F-row) are recorded as those resulting keys; combos handled entirely by the Lenovo driver (for example some brightness/display actions) may emit no key at all. Probed 2026-12-19 on a ThinkPad L14 Gen 2: ACPI\LEN0130 "Lenovo Fn and function keys" and the TPHKLOAD service exist, but root\WMI exposes no Lenovo hotkey extrinsic event class, so there is no public WMI/ACPI event to subscribe to for Fn.</td></tr>
+<tr><td>Fn (alone or as a modifier)</td><td>no</td><td>Fn is handled by keyboard firmware/embedded controller and produces no virtual key for Windows. Fn combos that emit standard or media keys (volume, F-row) are recorded as those resulting keys; combos handled entirely by the laptop vendor driver (for example some brightness/display actions) may emit no key at all. There is no public Windows event to subscribe to for Fn.</td></tr>
 <tr><td>Mouse buttons / wheel</td><td>no</td><td>Keyboard hook only; no mouse capture is implemented.</td></tr>
 </table>
 
@@ -420,17 +419,14 @@ ModeChg). Anything still unmapped shows a generic <code>Kxx</code> hex fallback
 that key was captured, it just has no name yet. The extra ISO key (OEM102) shows
 as <code>\</code>.</p>
 
-<h2>ThinkPad notes (L14 Gen 2, 6-row keyboard)</h2>
+<h2>Laptop notes</h2>
 <ul>
-<li>No NumLock key and no embedded numpad on this keyboard, so there is nothing
-to press. To trigger NumLock anyway: run the Windows on-screen keyboard
-(<code>osk.exe</code>) and click its NumLock button, or attach an external
-keyboard with a numpad. The overlay will record it as <code>NumLock</code>.</li>
-<li>Fn is firmware-only (see above). Fn+Esc toggles FnLock, swapping whether the
-F-row sends F1–F12 or media functions; the overlay records whichever virtual key
-results.</li>
-<li>PrtSc, and the F-row media functions, arrive as standard/media virtual keys
-and are recorded with their labels.</li>
+<li>Many laptop keyboards have no NumLock key and no embedded numpad. To trigger
+NumLock anyway: run the Windows on-screen keyboard (<code>osk.exe</code>) and
+click its NumLock button, or attach an external keyboard with a numpad. The
+overlay will record it as <code>NumLock</code>.</li>
+<li>Fn is firmware-only (see above). On keyboards with an FnLock toggle, the
+overlay records whichever virtual key results, F1-F12 or media functions.</li>
 </ul>
 
 <p>Unverified: media/browser/IME key labels are implemented from the virtual-key
