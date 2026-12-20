@@ -35,6 +35,7 @@ use windows::{
             MONITOR_DEFAULTTOPRIMARY,
         },
         System::{
+            Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED},
             LibraryLoader::GetModuleHandleW,
             RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION},
             Threading::CreateMutexW,
@@ -45,8 +46,8 @@ use windows::{
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
             },
             Shell::{
-                Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE,
-                NOTIFYICONDATAW,
+                IShellLinkW, Shell_NotifyIconW, ShellLink, NIF_ICON, NIF_MESSAGE, NIF_TIP,
+                NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
             },
             WindowsAndMessaging::{
                 AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
@@ -84,6 +85,8 @@ const MENU_ANCHOR_RIGHT: usize = 6;
 const MENU_QUIT: usize = 7;
 const MENU_CHANGE_SHORTCUT: usize = 8;
 const MENU_RESET_SHORTCUT: usize = 9;
+const MENU_AUTOSTART: usize = 10;
+const MENU_START_MENU_SHORTCUT: usize = 11;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Anchor {
@@ -983,6 +986,24 @@ fn show_tray_menu(window: HWND) {
             w!("Reset toggle shortcut (Win+Shift+K)"),
         );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING
+                | if settings::autostart_enabled() {
+                    MF_CHECKED
+                } else {
+                    Default::default()
+                },
+            MENU_AUTOSTART,
+            w!("Start with Windows"),
+        );
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_START_MENU_SHORTCUT,
+            w!("Create Start Menu shortcut"),
+        );
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit"));
 
         let mut cursor = POINT::default();
@@ -1072,6 +1093,39 @@ fn apply_menu_command(window: HWND, command: usize) {
                 }
             });
         }
+        MENU_AUTOSTART => {
+            let target = !settings::autostart_enabled();
+            let ok = settings::set_autostart(target);
+            APP.with(|app| {
+                if let Some(app) = app.borrow_mut().as_mut() {
+                    app.show_toast(
+                        if ok && target {
+                            "Start with Windows: on"
+                        } else if ok {
+                            "Start with Windows: off"
+                        } else {
+                            "Start with Windows: failed"
+                        }
+                        .to_string(),
+                    );
+                }
+            });
+        }
+        MENU_START_MENU_SHORTCUT => {
+            let ok = create_start_menu_shortcut();
+            APP.with(|app| {
+                if let Some(app) = app.borrow_mut().as_mut() {
+                    app.show_toast(
+                        if ok {
+                            "Start Menu shortcut created"
+                        } else {
+                            "Start Menu shortcut failed"
+                        }
+                        .to_string(),
+                    );
+                }
+            });
+        }
         MENU_QUIT => {
             unsafe {
                 let _ = DestroyWindow(window);
@@ -1082,4 +1136,54 @@ fn apply_menu_command(window: HWND, command: usize) {
     }
     ensure_timer(window);
     draw(window);
+}
+
+
+/// Create (or replace) a Start Menu shortcut pointing at this exe, so the
+/// app can be launched from Start search and Win+R by name. Per-user
+/// Programs folder, no admin rights needed.
+fn create_start_menu_shortcut() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Some(appdata) = std::env::var_os("APPDATA") else {
+        return false;
+    };
+    let link_path = std::path::PathBuf::from(appdata)
+        .join("Microsoft\\Windows\\Start Menu\\Programs\\pressedkeyboard.lnk");
+    let exe_wide: Vec<u16> = exe
+        .as_os_str()
+        .to_string_lossy()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let dir_wide: Vec<u16> = exe
+        .parent()
+        .map(|dir| dir.as_os_str().to_string_lossy().into_owned())
+        .unwrap_or_default()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let link_wide: Vec<u16> = link_path
+        .as_os_str()
+        .to_string_lossy()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER)
+        else {
+            return false;
+        };
+        if link.SetPath(PCWSTR(exe_wide.as_ptr())).is_err() {
+            return false;
+        }
+        let _ = link.SetWorkingDirectory(PCWSTR(dir_wide.as_ptr()));
+        let _ = link.SetDescription(w!("Windows overlay that shows pressed keys and shortcuts as keycaps."));
+        let Ok(file) = windows::core::Interface::cast::<IPersistFile>(&link) else {
+            return false;
+        };
+        file.Save(PCWSTR(link_wide.as_ptr()), TRUE).is_ok()
+    }
 }

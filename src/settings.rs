@@ -7,7 +7,8 @@ use crate::input::{CaptureMode, ToggleShortcut};
 use windows::core::w;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::{
-    RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD,
+    RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, REG_SZ,
+    RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
 };
 
 pub struct Settings {
@@ -114,4 +115,64 @@ fn write_dword(name: &str, value: u32) {
             std::mem::size_of::<u32>() as u32,
         );
     }
+}
+
+const RUN_KEY: windows::core::PCWSTR =
+    w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+
+/// True if the Run registry value points at this exe. This is the standard
+/// per-user "start with Windows" mechanism; no admin rights needed.
+pub fn autostart_enabled() -> bool {
+    let Some(exe) = current_exe_quoted() else {
+        return false;
+    };
+    read_run_value().is_some_and(|value| value.eq_ignore_ascii_case(&exe))
+}
+
+pub fn set_autostart(enabled: bool) -> bool {
+    if !enabled {
+        let result = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, w!("pressedkeyboard")) };
+        return result == ERROR_SUCCESS;
+    }
+    let Some(exe) = current_exe_quoted() else {
+        return false;
+    };
+    let wide: Vec<u16> = exe.encode_utf16().chain(std::iter::once(0)).collect();
+    let result = unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            RUN_KEY,
+            w!("pressedkeyboard"),
+            REG_SZ.0,
+            Some(wide.as_ptr() as *const core::ffi::c_void),
+            (wide.len() * 2) as u32,
+        )
+    };
+    result == ERROR_SUCCESS
+}
+
+fn current_exe_quoted() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    Some(format!("\"{}\"", exe.display()))
+}
+
+fn read_run_value() -> Option<String> {
+    let mut buffer = [0u16; 1024];
+    let mut size: u32 = (buffer.len() * 2) as u32;
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            RUN_KEY,
+            w!("pressedkeyboard"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
+            Some(&mut size),
+        )
+    };
+    if result != ERROR_SUCCESS {
+        return None;
+    }
+    let len = (size as usize / 2).saturating_sub(1).min(buffer.len());
+    Some(String::from_utf16_lossy(&buffer[..len]))
 }
