@@ -2,7 +2,8 @@
 // low-level hook instead of Raw Input: shell-handled combinations such as
 // Alt+Tab and Win+R are never delivered to a RIDEV_INPUTSINK listener, but
 // the hook sees them. The chord logic is unchanged: Shortcuts Only default
-// with AltGr filtering, All Keys mode, and the Ctrl+Shift+O toggle. Output
+// with AltGr filtering, All Keys mode, and a configurable toggle shortcut
+// (default Win+Shift+K). Output
 // is InputEvent values over a channel plus a WM_APP_INPUT post to the
 // overlay window so its message loop wakes up.
 
@@ -15,19 +16,19 @@ use std::sync::{
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardLayout, GetKeyState, MapVirtualKeyExW, ToUnicodeEx, MAPVK_VK_TO_VSC, VIRTUAL_KEY,
-    VK_ACCEPT, VK_ADD, VK_APPS, VK_BACK, VK_BROWSER_BACK, VK_BROWSER_FAVORITES,
-    VK_BROWSER_FORWARD, VK_BROWSER_HOME, VK_BROWSER_REFRESH, VK_BROWSER_SEARCH, VK_BROWSER_STOP,
-    VK_CAPITAL, VK_CLEAR, VK_CONTROL, VK_CONVERT, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN,
-    VK_END, VK_ESCAPE, VK_EXECUTE, VK_F1, VK_F24, VK_FINAL, VK_HELP, VK_HOME, VK_INSERT, VK_JUNJA,
-    VK_KANA, VK_KANJI, VK_LAUNCH_APP1, VK_LAUNCH_APP2, VK_LAUNCH_MAIL, VK_LAUNCH_MEDIA_SELECT,
-    VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE,
-    VK_MEDIA_PREV_TRACK, VK_MEDIA_STOP, VK_MENU, VK_MODECHANGE, VK_MULTIPLY, VK_NEXT,
-    VK_NONCONVERT, VK_NUMLOCK, VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4,
-    VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7, VK_NUMPAD8, VK_NUMPAD9, VK_PAUSE, VK_PRIOR, VK_PRINT,
-    VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SELECT,
-    VK_SEPARATOR, VK_SHIFT, VK_SLEEP, VK_SNAPSHOT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
-    VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP,
+    GetKeyState, GetKeyboardLayout, MapVirtualKeyExW, ToUnicodeEx, MAPVK_VK_TO_VSC, VIRTUAL_KEY,
+    VK_ACCEPT, VK_ADD, VK_APPS, VK_BACK, VK_BROWSER_BACK, VK_BROWSER_FAVORITES, VK_BROWSER_FORWARD,
+    VK_BROWSER_HOME, VK_BROWSER_REFRESH, VK_BROWSER_SEARCH, VK_BROWSER_STOP, VK_CAPITAL, VK_CLEAR,
+    VK_CONTROL, VK_CONVERT, VK_DECIMAL, VK_DELETE, VK_DIVIDE, VK_DOWN, VK_END, VK_ESCAPE,
+    VK_EXECUTE, VK_F1, VK_F24, VK_FINAL, VK_HELP, VK_HOME, VK_INSERT, VK_JUNJA, VK_KANA, VK_KANJI,
+    VK_LAUNCH_APP1, VK_LAUNCH_APP2, VK_LAUNCH_MAIL, VK_LAUNCH_MEDIA_SELECT, VK_LCONTROL, VK_LEFT,
+    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
+    VK_MEDIA_STOP, VK_MENU, VK_MODECHANGE, VK_MULTIPLY, VK_NEXT, VK_NONCONVERT, VK_NUMLOCK,
+    VK_NUMPAD0, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7,
+    VK_NUMPAD8, VK_NUMPAD9, VK_PAUSE, VK_PRINT, VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT,
+    VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SELECT, VK_SEPARATOR, VK_SHIFT, VK_SLEEP,
+    VK_SNAPSHOT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_VOLUME_DOWN, VK_VOLUME_MUTE,
+    VK_VOLUME_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
@@ -43,16 +44,69 @@ pub enum CaptureMode {
     AllKeys,
 }
 
+pub const MOD_CTRL: u32 = 1;
+pub const MOD_ALT: u32 = 2;
+pub const MOD_SHIFT: u32 = 4;
+pub const MOD_WIN: u32 = 8;
+
+/// The pause/resume shortcut: a modifier bitmask plus one non-modifier
+/// virtual key. Default is Win+Shift+K, chosen because Ctrl+Shift+O is
+/// already claimed by Chrome (Bookmark Manager) and VS Code (Go to Symbol),
+/// while Win+Shift+K has no documented Windows or common-app function.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ToggleShortcut {
+    pub modifiers: u32,
+    pub key: u16,
+}
+
+impl ToggleShortcut {
+    pub const DEFAULT: Self = Self {
+        modifiers: MOD_WIN | MOD_SHIFT,
+        key: b'K' as u16,
+    };
+
+    pub fn is_valid(self) -> bool {
+        self.modifiers != 0
+            && self.modifiers & !(MOD_CTRL | MOD_ALT | MOD_SHIFT | MOD_WIN) == 0
+            && self.key != 0
+            && self.key <= 0xFE
+            && !is_modifier(self.key)
+            && !matches!(self.key, 0xA0..=0xA5)
+    }
+
+    pub fn label(self) -> String {
+        let mut parts: Vec<&str> = Vec::new();
+        if self.modifiers & MOD_CTRL != 0 {
+            parts.push("Ctrl");
+        }
+        if self.modifiers & MOD_WIN != 0 {
+            parts.push("Win");
+        }
+        if self.modifiers & MOD_ALT != 0 {
+            parts.push("Alt");
+        }
+        if self.modifiers & MOD_SHIFT != 0 {
+            parts.push("Shift");
+        }
+        format!("{}+{}", parts.join("+"), vk_to_label(self.key))
+    }
+}
+
 pub struct SharedConfig {
     pub enabled: AtomicBool,
     pub mode: Mutex<CaptureMode>,
+    pub toggle: Mutex<ToggleShortcut>,
+    /// True while waiting for the user to press a new toggle shortcut.
+    pub capturing_shortcut: AtomicBool,
 }
 
 impl SharedConfig {
-    pub fn new() -> Self {
+    pub fn new(enabled: bool, mode: CaptureMode, toggle: ToggleShortcut) -> Self {
         Self {
-            enabled: AtomicBool::new(true),
-            mode: Mutex::new(CaptureMode::ShortcutsOnly),
+            enabled: AtomicBool::new(enabled),
+            mode: Mutex::new(mode),
+            toggle: Mutex::new(toggle),
+            capturing_shortcut: AtomicBool::new(false),
         }
     }
 }
@@ -86,6 +140,8 @@ pub struct KeyEvent {
 pub enum InputEvent {
     Key(KeyEvent),
     Status { enabled: bool, mode: CaptureMode },
+    Toast(String),
+    ShortcutCaptured(ToggleShortcut),
 }
 
 struct ListenerState {
@@ -161,18 +217,51 @@ unsafe fn handle_key(raw_vk: u16, is_up: bool) {
     };
 
     let mut held = state.held_vkeys.lock().unwrap();
+    let was_held = held.contains(&vk);
     if is_up {
         held.remove(&vk);
     } else {
         // Ignore OS key-repeat flooding for already-held modifiers
-        if is_modifier(vk) && held.contains(&vk) {
+        if is_modifier(vk) && was_held {
             return;
         }
         held.insert(vk);
     }
 
-    // Global toggle hotkey: Ctrl + Shift + O
-    if !is_up && vk == b'O' as u16 && has_ctrl(&held) && has_shift(&held) && !has_alt(&held) {
+    // Capturing a new toggle shortcut: swallow everything so the chord is
+    // not shown as overlay keys and cannot trigger the old toggle.
+    if state.config.capturing_shortcut.load(Ordering::Relaxed) {
+        if is_up || was_held || is_modifier(vk) {
+            return;
+        }
+        if vk == VK_ESCAPE.0 {
+            state
+                .config
+                .capturing_shortcut
+                .store(false, Ordering::Relaxed);
+            state.send(InputEvent::Toast("Shortcut change cancelled".to_string()));
+            return;
+        }
+        let modifiers = modifier_mask(&held);
+        if modifiers == 0 {
+            state.send(InputEvent::Toast(
+                "Shortcut needs Ctrl, Alt, Shift, or Win".to_string(),
+            ));
+            return;
+        }
+        let shortcut = ToggleShortcut { modifiers, key: vk };
+        *state.config.toggle.lock().unwrap() = shortcut;
+        state
+            .config
+            .capturing_shortcut
+            .store(false, Ordering::Relaxed);
+        state.send(InputEvent::ShortcutCaptured(shortcut));
+        return;
+    }
+
+    // Global toggle shortcut (default Win+Shift+K): exact modifier set.
+    let toggle = *state.config.toggle.lock().unwrap();
+    if !is_up && !was_held && vk == toggle.key && modifier_mask(&held) == toggle.modifiers {
         let prev = state.config.enabled.load(Ordering::Relaxed);
         let next = !prev;
         state.config.enabled.store(next, Ordering::Relaxed);
@@ -259,6 +348,25 @@ fn has_shift(held: &BTreeSet<u16>) -> bool {
 
 fn has_win(held: &BTreeSet<u16>) -> bool {
     held.contains(&VK_LWIN.0)
+}
+
+/// Modifier bitmask of the currently held keys. Left/right variants are
+/// already normalized into one code each by normalize_vk.
+fn modifier_mask(held: &BTreeSet<u16>) -> u32 {
+    let mut mask = 0;
+    if has_ctrl(held) {
+        mask |= MOD_CTRL;
+    }
+    if has_alt(held) {
+        mask |= MOD_ALT;
+    }
+    if has_shift(held) {
+        mask |= MOD_SHIFT;
+    }
+    if has_win(held) {
+        mask |= MOD_WIN;
+    }
+    mask
 }
 
 fn is_standalone_special_key(vk: u16) -> bool {

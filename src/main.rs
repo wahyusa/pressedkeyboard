@@ -8,12 +8,16 @@
 //
 // The overlay is click-through, always on top, hidden from Alt+Tab and the
 // taskbar, and never steals focus. Quit from the tray menu.
-// Ctrl+Shift+O pauses/resumes. 64-bit only.
+// Win+Shift+K pauses/resumes by default (customizable in the tray menu).
+// Settings persist in HKCU\Software\pressedkeyboard. 64-bit only.
 
 mod input;
 mod render;
+mod settings;
 
-use input::{CaptureMode, DisplayKey, InputEvent, KeyEvent, SharedConfig, WM_APP_INPUT};
+use input::{
+    CaptureMode, DisplayKey, InputEvent, KeyEvent, SharedConfig, ToggleShortcut, WM_APP_INPUT,
+};
 use render::{Frame, Renderer, LOGICAL_HEIGHT, LOGICAL_WIDTH};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -23,9 +27,11 @@ use std::time::{Duration, Instant};
 use windows::{
     core::{w, PCWSTR},
     Win32::{
-        Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, TRUE, WPARAM},
+        Foundation::{
+            GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, TRUE, WPARAM,
+        },
         Graphics::Gdi::{
-            CreateBitmap, DeleteObject, GetMonitorInfoW, HGDIOBJ, MonitorFromWindow, MONITORINFO,
+            CreateBitmap, DeleteObject, GetMonitorInfoW, MonitorFromWindow, HGDIOBJ, MONITORINFO,
             MONITOR_DEFAULTTOPRIMARY,
         },
         System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
@@ -39,16 +45,17 @@ use windows::{
                 NOTIFYICONDATAW,
             },
             WindowsAndMessaging::{
-                AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
-                DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer, LoadIconW,
-                PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
+                AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
+                DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer,
+                LoadIconW, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
                 SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, TrackPopupMenu,
-                TranslateMessage, HWND_TOPMOST, IDI_APPLICATION, MF_CHECKED, MF_SEPARATOR,
-                MF_STRING, MSG, HICON, ICONINFO, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOW, TPM_BOTTOMALIGN,
-                TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP,
-                WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDBLCLK,
-                WM_NULL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-                WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
+                TranslateMessage, HICON, HWND_TOPMOST, ICONINFO, IDI_APPLICATION, MF_CHECKED,
+                MF_SEPARATOR, MF_STRING, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOW,
+                TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE,
+                WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
+                WM_LBUTTONDBLCLK, WM_NULL, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
+                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+                WS_VISIBLE,
             },
         },
     },
@@ -69,12 +76,32 @@ const MENU_ANCHOR_CENTER: usize = 4;
 const MENU_ANCHOR_LEFT: usize = 5;
 const MENU_ANCHOR_RIGHT: usize = 6;
 const MENU_QUIT: usize = 7;
+const MENU_CHANGE_SHORTCUT: usize = 8;
+const MENU_RESET_SHORTCUT: usize = 9;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Anchor {
     BottomCenter,
     BottomLeft,
     BottomRight,
+}
+
+impl Anchor {
+    fn from_setting(value: u32) -> Self {
+        match value {
+            1 => Anchor::BottomLeft,
+            2 => Anchor::BottomRight,
+            _ => Anchor::BottomCenter,
+        }
+    }
+
+    fn to_setting(self) -> u32 {
+        match self {
+            Anchor::BottomCenter => 0,
+            Anchor::BottomLeft => 1,
+            Anchor::BottomRight => 2,
+        }
+    }
 }
 
 struct App {
@@ -159,7 +186,8 @@ fn main() {
         )
         .expect("CreateWindowExW failed");
 
-        let config = Arc::new(SharedConfig::new());
+        let saved = settings::load();
+        let config = Arc::new(SharedConfig::new(saved.enabled, saved.mode, saved.toggle));
         let (sender, receiver) = channel::<InputEvent>();
 
         APP.with(|app| {
@@ -167,7 +195,7 @@ fn main() {
                 config: Arc::clone(&config),
                 receiver,
                 renderer: None,
-                anchor: Anchor::BottomCenter,
+                anchor: Anchor::from_setting(saved.anchor),
                 window_x: 0,
                 window_y: 0,
                 keys: Vec::new(),
@@ -274,7 +302,15 @@ fn drain_input_events(window: HWND) {
             for event in events {
                 match event {
                     InputEvent::Key(key) => app.on_key_event(key),
-                    InputEvent::Status { enabled, mode } => app.on_status(enabled, mode),
+                    InputEvent::Status { enabled, mode } => {
+                        app.on_status(enabled, mode);
+                        app.save_settings();
+                    }
+                    InputEvent::Toast(text) => app.show_toast(text),
+                    InputEvent::ShortcutCaptured(shortcut) => {
+                        app.save_settings();
+                        app.show_toast(format!("Toggle shortcut: {}", shortcut.label()));
+                    }
                 }
             }
         }
@@ -363,6 +399,19 @@ impl App {
 
     fn show_toast(&mut self, text: String) {
         self.toast = Some((text, Instant::now()));
+    }
+
+    /// Persist mode, anchor, enabled, and toggle shortcut to the registry.
+    fn save_settings(&self) {
+        settings::save(&settings::Settings {
+            mode: *self.config.mode.lock().unwrap(),
+            anchor: self.anchor.to_setting(),
+            enabled: self
+                .config
+                .enabled
+                .load(std::sync::atomic::Ordering::Relaxed),
+            toggle: *self.config.toggle.lock().unwrap(),
+        });
     }
 
     /// Advance animations. Returns true while another frame is needed.
@@ -657,7 +706,6 @@ fn position_window(window: HWND) {
     }
 }
 
-
 /// The app icon, drawn in code at startup (no .ico file, no build step):
 /// a light keycap with a "P" on a dark rounded square, 32x32. Created once
 /// and cached; falls back to the default Windows app icon on any failure.
@@ -819,7 +867,7 @@ fn remove_tray_icon(window: HWND) {
 fn show_tray_menu(window: HWND) {
     // Read current state, then release the borrow: TrackPopupMenu runs a
     // modal loop that can re-enter window_proc (timer messages).
-    let (enabled, mode, anchor) = APP.with(|app| {
+    let (enabled, mode, anchor, toggle) = APP.with(|app| {
         let app = app.borrow();
         match app.as_ref() {
             Some(app) => (
@@ -828,19 +876,29 @@ fn show_tray_menu(window: HWND) {
                     .load(std::sync::atomic::Ordering::Relaxed),
                 *app.config.mode.lock().unwrap(),
                 app.anchor,
+                *app.config.toggle.lock().unwrap(),
             ),
-            None => (true, CaptureMode::ShortcutsOnly, Anchor::BottomCenter),
+            None => (
+                true,
+                CaptureMode::ShortcutsOnly,
+                Anchor::BottomCenter,
+                ToggleShortcut::DEFAULT,
+            ),
         }
     });
 
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        let toggle_label = if enabled {
-            w!("Pause / Resume HUD (Ctrl+Shift+O)")
+        let toggle_text = if enabled {
+            format!("Pause / Resume HUD ({})", toggle.label())
         } else {
-            w!("Resume HUD (Ctrl+Shift+O)")
+            format!("Resume HUD ({})", toggle.label())
         };
-        let _ = AppendMenuW(menu, MF_STRING, MENU_TOGGLE, toggle_label);
+        let toggle_label: Vec<u16> = toggle_text
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let _ = AppendMenuW(menu, MF_STRING, MENU_TOGGLE, PCWSTR(toggle_label.as_ptr()));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(
             menu,
@@ -895,6 +953,19 @@ fn show_tray_menu(window: HWND) {
             );
         }
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_CHANGE_SHORTCUT,
+            w!("Change toggle shortcut..."),
+        );
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_RESET_SHORTCUT,
+            w!("Reset toggle shortcut (Win+Shift+K)"),
+        );
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit pressedkeyboard"));
 
         let mut cursor = POINT::default();
@@ -931,6 +1002,7 @@ fn apply_menu_command(window: HWND, command: usize) {
                     app.config
                         .enabled
                         .store(!prev, std::sync::atomic::Ordering::Relaxed);
+                    app.save_settings();
                     app.show_status_toast();
                 }
             });
@@ -943,6 +1015,7 @@ fn apply_menu_command(window: HWND, command: usize) {
                     } else {
                         CaptureMode::ShortcutsOnly
                     };
+                    app.save_settings();
                     app.show_status_toast();
                 }
             });
@@ -955,9 +1028,32 @@ fn apply_menu_command(window: HWND, command: usize) {
                         MENU_ANCHOR_RIGHT => Anchor::BottomRight,
                         _ => Anchor::BottomCenter,
                     };
+                    app.save_settings();
                 }
             });
             position_window(window);
+        }
+        MENU_CHANGE_SHORTCUT => {
+            APP.with(|app| {
+                if let Some(app) = app.borrow_mut().as_mut() {
+                    app.config
+                        .capturing_shortcut
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                    app.show_toast("Press new toggle shortcut (Esc to cancel)".to_string());
+                }
+            });
+        }
+        MENU_RESET_SHORTCUT => {
+            APP.with(|app| {
+                if let Some(app) = app.borrow_mut().as_mut() {
+                    *app.config.toggle.lock().unwrap() = ToggleShortcut::DEFAULT;
+                    app.save_settings();
+                    app.show_toast(format!(
+                        "Toggle shortcut: {}",
+                        ToggleShortcut::DEFAULT.label()
+                    ));
+                }
+            });
         }
         MENU_QUIT => {
             unsafe {

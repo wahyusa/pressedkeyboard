@@ -32,8 +32,15 @@ SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
 
 ## Usage
 
-- Tray icon: switch mode, switch anchor, pause/resume, quit.
-- `Ctrl+Shift+O`: pause/resume. Double-clicking the tray icon does the same.
+- Tray icon: switch mode, switch anchor, pause/resume, change the toggle
+  shortcut, quit.
+- `Win+Shift+K`: pause/resume. Double-clicking the tray icon does the same.
+  Change it via tray → **Change toggle shortcut...**, then press the new
+  chord (needs at least one of Ctrl/Alt/Shift/Win; Esc cancels). Tray →
+  **Reset toggle shortcut** restores `Win+Shift+K`.
+- Settings (mode, anchor, enabled, toggle shortcut) persist across
+  quit/relaunch in the registry at `HKCU\Software\pressedkeyboard`.
+  No config file or folder. Delete that registry key to reset everything.
 - Only one copy runs at a time; launching it again does nothing.
 
 ## Build from source
