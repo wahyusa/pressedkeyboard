@@ -1,0 +1,28 @@
+# Manifest set for submission to microsoft/winget-pkgs.
+# Split into version/installer/locale files at submission time, or submit
+# with wingetcreate. PackageIdentifier: wahyusa.pressedkeyboard
+PackageIdentifier: wahyusa.pressedkeyboard
+PackageVersion: 0.3.0
+PackageLocale: en-US
+Publisher: wahyusa
+PublisherUrl: https://github.com/wahyusa
+PackageName: pressedkeyboard
+PackageUrl: https://github.com/wahyusa/pressedkeyboard
+License: MPL-2.0
+LicenseUrl: https://github.com/wahyusa/pressedkeyboard/blob/main/LICENSE
+ShortDescription: Windows overlay that shows pressed keys and shortcuts as keycaps.
+Tags:
+  - keyboard
+  - overlay
+  - keystroke-visualizer
+Installers:
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: pressedkeyboard.exe
+        PortableCommandAlias: pressedkeyboard
+    InstallerUrl: https://github.com/wahyusa/pressedkeyboard/releases/download/v0.3.0/pressedkeyboard-v0.3.0-windows-x64.zip
+    InstallerSha256: A555E8C61BA0DFF13887900931CCE7BAC38DC86B10E17387A9760635ADA2E911
+ManifestType: singleton
+ManifestVersion: 1.10.0

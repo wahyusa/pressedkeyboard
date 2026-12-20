@@ -22,12 +22,29 @@ Full detailed version: [`docs/keyboard-support.html`](docs/keyboard-support.html
 - Click-through, always on top, never steals focus. Records fine in
   entire-screen capture.
 
-## Download and run
+## Install
+
+### Scoop
+
+```powershell
+scoop bucket add wahyusa https://github.com/wahyusa/scoop-bucket
+scoop install pressedkeyboard
+```
+
+Update with `scoop update pressedkeyboard`, remove with
+`scoop uninstall pressedkeyboard`.
+
+### Portable download
 
 Get the exe from the
 [latest release](https://github.com/wahyusa/pressedkeyboard/releases)
 and run it. A zip of the same exe is attached too, for networks that
-block exe downloads. The exe is not code-signed yet, so
+block exe downloads. This is a portable installation: there is no
+installer, you choose where the exe lives and manage updates and removal
+yourself. A permanent location such as
+`%LOCALAPPDATA%\Programs\pressedkeyboard\` is recommended over Downloads.
+Tray → **Create Start Menu shortcut** and **Launch at startup** make it
+behave like an installed app. The exe is not code-signed yet, so
 SmartScreen warns on first run: **More info → Run anyway**. Checksums are in
 `SHA256SUMS.txt` on each release.
 
