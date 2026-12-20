@@ -205,7 +205,7 @@ impl Renderer {
                 None,
                 Some(&destination),
                 Some(&size),
-                Some(self.memory_dc),
+                self.memory_dc,
                 Some(&source),
                 COLORREF(0),
                 Some(&blend),
