@@ -403,7 +403,7 @@ pause/resume hotkey and shows a status toast instead of a chord.</p>
 <table><tr><th>Combination</th><th>Recorded?</th><th>Why</th></tr>
 <tr><td>Ctrl+Alt+Del</td><td>no</td><td>Secure attention sequence, handled by Windows on the secure desktop; no user-mode hook receives it.</td></tr>
 <tr><td>Win+L</td><td>no (lock screen)</td><td>Windows locks immediately; the overlay is not visible on the lock screen.</td></tr>
-<tr><td>Fn (alone or as a modifier)</td><td>no</td><td>Fn is handled by keyboard firmware/embedded controller and produces no virtual key for Windows. Fn combos that emit standard or media keys (brightness, volume, F-row) are recorded as those resulting keys.</td></tr>
+<tr><td>Fn (alone or as a modifier)</td><td>no</td><td>Fn is handled by keyboard firmware/embedded controller and produces no virtual key for Windows. Fn combos that emit standard or media keys (volume, F-row) are recorded as those resulting keys; combos handled entirely by the Lenovo driver (for example some brightness/display actions) may emit no key at all. Probed 2026-12-19 on a ThinkPad L14 Gen 2 (tools/probe-lenovo-fn-events.ps1): ACPI\LEN0130 "Lenovo Fn and function keys" and the TPHKLOAD service exist, but root\WMI exposes no Lenovo hotkey extrinsic event class, so there is no public WMI/ACPI event to subscribe to for Fn.</td></tr>
 <tr><td>Mouse buttons / wheel</td><td>no</td><td>Keyboard hook only; no mouse capture is implemented.</td></tr>
 </table>
 
