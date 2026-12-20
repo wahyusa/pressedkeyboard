@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - src/**
+      - assets/**
+      - build.rs
       - Cargo.toml
       - Cargo.lock
       - .github/workflows/build.yml

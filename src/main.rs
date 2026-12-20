@@ -995,7 +995,7 @@ fn show_tray_menu(window: HWND) {
                     Default::default()
                 },
             MENU_AUTOSTART,
-            w!("Start with Windows"),
+            w!("Launch at Windows sign-in"),
         );
         let _ = AppendMenuW(
             menu,
@@ -1100,11 +1100,11 @@ fn apply_menu_command(window: HWND, command: usize) {
                 if let Some(app) = app.borrow_mut().as_mut() {
                     app.show_toast(
                         if ok && target {
-                            "Start with Windows: on"
+                            "Launch at Windows sign-in: on"
                         } else if ok {
-                            "Start with Windows: off"
+                            "Launch at Windows sign-in: off"
                         } else {
-                            "Start with Windows: failed"
+                            "Launch at Windows sign-in: failed"
                         }
                         .to_string(),
                     );
